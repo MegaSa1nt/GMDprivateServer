@@ -130,6 +130,7 @@ class Automod {
 	public static function isLevelsDisabled($disableType = 0) {
 		$actionTypes = self::getLevelsDisableTypes();
 		$isDisabled = self::getLastAutomodAction($actionTypes[$disableType]);
+		if(!$isDisabled) return false;
 		if(!$isDisabled['resolved']) {
 			$disableExpires = $isDisabled['value1'] ?? 0;
 			if($disableExpires <= time()) {
@@ -359,6 +360,7 @@ class Automod {
 	public static function isAccountsDisabled($disableType = 0) {
 		$actionTypes = self::getAccountsDisableTypes();
 		$isDisabled = self::getLastAutomodAction($actionTypes[$disableType]);
+		if(!$isDisabled) return false;
 		if(!$isDisabled['resolved']) {
 			$disableExpires = $isDisabled['value1'] ?? 0;
 			if($disableExpires <= time()) {

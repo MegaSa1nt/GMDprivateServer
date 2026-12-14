@@ -2123,7 +2123,7 @@ class mainLib {
 		
 		if(!$isThreadMessage) {
 			$thread = $this->getDMThreadByMembersID($accountID, $targetAccountID);
-			$threadID = $thread["threadID"];
+			if($thread) $threadID = $thread["threadID"];
 		}
 		
 		$updateThread = $db->prepare("UPDATE threads SET lastMessageID = :messageID WHERE threadID = :threadID");
@@ -2141,8 +2141,8 @@ class mainLib {
 			$invitedUsers = "";
 		} else $threadMembers = $accountID;
 		
-		$createGroupThread = $db->prepare("INSERT INTO threads (threadName, threadDesc, threadIcon, threadOwner, threadMembers, invitedUsers, isDMThread, timestamp) VALUES (:threadName, :threadDesc, :threadIcon, :threadOwner, '', '', 0, :timestamp)");
-		$createGroupThread->execute([":threadName" => $threadName, ":threadDesc" => $threadDesc, ":threadIcon" => $threadIcon, ":threadOwner" => $accountID, ":timestamp" => time()]);
+		$createGroupThread = $db->prepare("INSERT INTO threads (threadName, threadDesc, threadIcon, threadOwner, threadMembers, invitedUsers, isDMThread, timestamp) VALUES (:threadName, :threadDesc, :threadIcon, :threadOwner, :threadMembers, '', 0, :timestamp)");
+		$createGroupThread->execute([":threadName" => $threadName, ":threadDesc" => $threadDesc, ":threadIcon" => $threadIcon, ":threadOwner" => $accountID, ":threadMembers" => $threadMembers, ":timestamp" => time()]);
 		$threadID = $db->lastInsertId();
 		
 		if($createWithoutInvite) {
@@ -2181,8 +2181,8 @@ class mainLib {
 			$invitedUsers = $targetAccountID;
 		}
 		
-		$createDMThread = $db->prepare("INSERT INTO threads (threadMembers, invitedUsers, isDMThread, timestamp) VALUES ('', '', 1, :timestamp)");
-		$createDMThread->execute([":timestamp" => time()]);
+		$createDMThread = $db->prepare("INSERT INTO threads (threadMembers, invitedUsers, isDMThread, timestamp) VALUES (:threadMembers, '', 1, :timestamp)");
+		$createDMThread->execute([":threadMembers" => $threadMembers, ":timestamp" => time()]);
 		$threadID = $db->lastInsertId();
 		
 		if($createWithoutInvite) {

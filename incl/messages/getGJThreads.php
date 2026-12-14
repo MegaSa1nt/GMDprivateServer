@@ -7,11 +7,11 @@ require_once "../lib/mainLib.php";
 $gs = new mainLib();
 
 $accountID = GJPCheck::getAccountIDOrDie();
-$search = ExploitPatch::charclean(ExploitPatch::url_base64_decode($_POST["search"]));
-$user = ExploitPatch::numbercolon($_POST["user"]) ?: 0;
-$filter = ExploitPatch::number($_POST["filter"]) ?: 0;
+$search = ExploitPatch::charclean(ExploitPatch::url_base64_decode($_POST["search"] ?? ""));
+$user = ExploitPatch::numbercolon($_POST["user"] ?? "") ?: 0;
+$filter = ExploitPatch::number($_POST["filter"] ?? "") ?: 0;
 $filtersArray = $threadsArray = [];
-$page = ExploitPatch::number($_POST["page"]) ?: 0;
+$page = ExploitPatch::number($_POST["page"] ?? "") ?: 0;
 $offset = $page * 20;
 $threadIDs = $usersArray = $threadValuesArray = $newMessagesCountArray = [];
 
@@ -122,9 +122,11 @@ foreach($threads AS &$thread) { // Retrieve users first
 }
 $threadMemberIDsArray = array_unique($threadMemberIDsArray);
 
-$users = $db->prepare("SELECT * FROM users WHERE extID IN (".implode(",", $threadMemberIDsArray).")");
-$users->execute();
-$users = $users->fetchAll();
+if(!empty($threadMemberIDsArray)) {
+	$users = $db->prepare("SELECT * FROM users WHERE extID IN (".implode(",", $threadMemberIDsArray).")");
+	$users->execute();
+	$users = $users->fetchAll();
+} else $users = [];
 foreach($users AS &$userData) {
 	$userData["userName"] = $gs->makeClanUsername($userData);
 	$usersArray[$userData["extID"]] = $userData;
@@ -151,22 +153,22 @@ foreach($threads AS &$thread) {
 		
 		$threadArray[0] = $thread["threadID"];
 		$threadArray[1] = $threadReceiver;
-		$threadArray[2] = ExploitPatch::url_base64_encode($usersArray[$threadReceiver]["userName"]);
-		$threadArray[4] = $newMessagesCountArray[$threadMembersIDs];
+		$threadArray[2] = ExploitPatch::url_base64_encode($usersArray[$threadReceiver]["userName"] ?? "");
+		$threadArray[4] = $newMessagesCountArray[$threadMembersIDs] ?? 0;
 		$threadArray[5] = $lastMessageSenderID;
 		$threadArray[6] = $gs->makeTime($thread["lastMessageTimestamp"]);
 		$threadArray[7] = "2"; // Thread members
-		$threadArray[8] = ExploitPatch::url_base64_encode($usersArray[$lastMessageSenderID]["userName"]);
+		$threadArray[8] = ExploitPatch::url_base64_encode($usersArray[$lastMessageSenderID]["userName"] ?? "");
 		$threadArray[9] = $accountID;
 		$threadArray[10] = "0"; // Is thread muted
 		$threadArray[12] = "1"; // Thread type
 		$threadArray[14] = "0"; // Is thread pinned
-		$threadArray[15] = $usersArray[$threadReceiver]["icon"];
-		$threadArray[16] = $usersArray[$threadReceiver]["color1"];
-		$threadArray[17] = $usersArray[$threadReceiver]["color2"];
-		$threadArray[18] = $usersArray[$threadReceiver]["color3"];
-		$threadArray[19] = $usersArray[$threadReceiver]["iconType"];
-		$threadArray[20] = $usersArray[$threadReceiver]["special"];
+		$threadArray[15] = $usersArray[$threadReceiver]["icon"] ?? "";
+		$threadArray[16] = $usersArray[$threadReceiver]["color1"] ?? "";
+		$threadArray[17] = $usersArray[$threadReceiver]["color2"] ?? "";
+		$threadArray[18] = $usersArray[$threadReceiver]["color3"] ?? "";
+		$threadArray[19] = $usersArray[$threadReceiver]["iconType"] ?? "";
+		$threadArray[20] = $usersArray[$threadReceiver]["special"] ?? "";
 		$threadArray[23] = $thread["lastMessageTimestamp"];
 		$threadArray[24] = $gs->getMaxValuePermission($threadReceiver, "modBadgeLevel");
 		$threadArray[25] = $isPendingThread ? 2 : 0;
@@ -174,11 +176,11 @@ foreach($threads AS &$thread) {
 		$threadArray[0] = $thread["threadID"];
 		$threadArray[1] = $thread["threadOwner"];
 		$threadArray[3] = $thread["threadName"];
-		$threadArray[4] = $newMessagesCountArray[$thread["threadID"]];
+		$threadArray[4] = $newMessagesCountArray[$thread["threadID"]] ?? 0;
 		$threadArray[5] = $lastMessageSenderID;
 		$threadArray[6] = $gs->makeTime($thread["lastMessageTimestamp"]);
 		$threadArray[7] = count(explode(",", $thread["threadMembers"]));
-		$threadArray[8] = ExploitPatch::url_base64_encode($usersArray[$lastMessageSenderID]["userName"]);
+		$threadArray[8] = ExploitPatch::url_base64_encode($usersArray[$lastMessageSenderID]["userName"] ?? "");
 		$threadArray[9] = $thread["threadOwner"];
 		$threadArray[10] = "0";
 		$threadArray[12] = "0";
