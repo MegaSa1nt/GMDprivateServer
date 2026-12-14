@@ -9,6 +9,7 @@ if(Automod::isAccountsDisabled(3)) exit('-1');
 $gs = new mainLib();
 $gameVersion =  ExploitPatch::remove($_POST["gameVersion"]);
 $binaryVersion =  ExploitPatch::remove($_POST["binaryVersion"]);
+if ($gameVersion >= 22 && $binaryVersion >= 51) exit("-1"); // 2.209 deprecation
 $secret =  ExploitPatch::remove($_POST["secret"]);
 $subject =  ExploitPatch::remove($_POST["subject"]);
 $toAccountID =  ExploitPatch::number($_POST["toAccountID"]);
