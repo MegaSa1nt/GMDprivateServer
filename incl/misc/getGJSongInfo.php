@@ -101,7 +101,7 @@ if($query3->rowCount() == 0 && !$librarySong) {
 	if($result4["isDisabled"] == 1) exit("-2");
 	$dl = $result4["download"];
 	if(strpos($dl, ':') !== false) $dl = urlencode($dl);
-	echo "1~|~".$result4["ID"]."~|~2~|~".ExploitPatch::translit($result4["name"])."~|~3~|~".$result4["authorID"]."~|~4~|~".ExploitPatch::translit($result4["authorName"])."~|~5~|~".$result4["size"]."~|~6~|~~|~7~|~~|~8~|~0~|~10~|~".$dl."";
+	echo "1~|~".$result4["ID"]."~|~2~|~".ExploitPatch::translit($result4["name"])."~|~3~|~".$result4["authorID"]."~|~4~|~".ExploitPatch::translit($result4["authorName"])."~|~5~|~".$result4["size"]."~|~6~|~~|~7~|~~|~8~|~0~|~10~|~".$dl."~|~17~|~".$result4["authorID"].",2,,https://www.newgrounds.com/audio/listen/".$result4["ID"].";"."";
 	if($librarySong) {
 		$artistsNames = [];
 		$artistsArray = explode('.', $result4['artists']);

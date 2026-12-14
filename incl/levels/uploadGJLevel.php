@@ -69,7 +69,7 @@ $userID = $gs->getUserID($id, $userName);
 $checkBan = $gs->getPersonBan($id, $userID, 2);
 if($checkBan) exit("-1");
 
-$songIDsArray = array_values(array_filter(array_map("intval", [$songID] + explode(",", $songIDs)))) ?: [0];
+$songIDsArray = array_values(array_filter(array_map("intval", array_merge([$songID], explode(",", $songIDs))))) ?: [0];
 $sfxIDsArray = array_values(array_filter(array_map("intval", explode(",", $sfxIDs)))) ?: [0];
 if (count($songIDsArray) > 101 || count($sfxIDsArray) > 1001) exit("-1"); // robtop
 if ($songIDsArray || $sfxIDsArray) {

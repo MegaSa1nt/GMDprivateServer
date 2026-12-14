@@ -33,7 +33,7 @@ foreach (explode(";", $data) as $entry) {
     $deathMarkers = ExploitPatch::numbercolon($deathMarkers);
     $percentages = ExploitPatch::numbercolon($percentages);
     $completions = ExploitPatch::number($completions);
-    if (empty($deathMarkers) || empty($percentages) || $completions === "") continue;
+    if ($completions === "" || $completions < 0) continue;
 
     $query = $db->prepare("SELECT 1 FROM deathdata WHERE levelID = :levelID AND levelVersion = :levelVersion AND accountID = :accountID");
     $query->execute([":levelID" => $levelID, ":levelVersion" => $levelVersion, ":accountID" => $accountID]);

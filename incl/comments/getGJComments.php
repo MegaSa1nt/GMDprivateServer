@@ -88,6 +88,9 @@ $query->execute([':filterID' => $filterID, ':cType' => $cType]);
 $result = $query->fetchAll();
 $visiblecount = $query->rowCount();
 
+if(!isset($accountID)) $accountID = !empty($_POST['accountID']) ? GJPCheck::getAccountIDOrDie() : 0;
+$friendsArray = $accountID ? $gs->getFriends($accountID) : [];
+
 foreach($result as &$comment1) {
 	if(!empty($comment1["commentID"])) {
       	$uploadDate = $gs->makeTime($comment1["timestamp"]);
@@ -100,6 +103,8 @@ foreach($result as &$comment1) {
         else  $likes = $comment1["likes"]; // Normal like value
 		if($likes < -2) $comment1["isSpam"] = 1;
 		$commentstring .= "2~".$commentText."~3~".$comment1["userID"]."~4~".$likes."~5~0~7~".$comment1["isSpam"]."~9~".$uploadDate."~6~".$comment1["commentID"]."~10~".$comment1["percent"];
+		if(in_array($comment1["extID"], $friendsArray)) $commentstring .= "~13~1";
+		$commentstring .= "~14~0~15~".$comment1["timestamp"];
 		if($comment1['userName']) {
 			$comment1["extID"] = is_numeric($comment1["extID"]) ? $comment1["extID"] : 0;
 			$comment1['userName'] = $gs->makeClanUsername($comment1);

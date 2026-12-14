@@ -9,7 +9,7 @@ $gs = new mainLib();
 $targetID = ExploitPatch::number($_POST["targetID"] ?? "");
 $type = ExploitPatch::number($_POST["type"] ?? "");
 $reasons = ExploitPatch::numbercolon($_POST["reasons"] ?? "");
-$extraID = ExploitPatch::number($_POST["messageID"] ?? "") ?: ExploitPatch::number($_POST["special"] ?? "");
+$extraID = ExploitPatch::number($_POST["messageID"] ?? "") ?: ExploitPatch::numbercolon($_POST["special"] ?? "");
 
 if (!$targetID) exit("-1");
 
@@ -49,15 +49,21 @@ switch ($type) {
         $query->execute([":targetID" => $targetID]);
         $exists = $query->fetchColumn();
         break;
-    case 7: // sound pack comment (not implemented yet)
-        $exists = false;
+    case 7: // sound pack comment
+        $query = $db->prepare("SELECT 1 FROM comments WHERE commentID = :targetID AND cType = 6");
+        $query->execute([":targetID" => $targetID]);
+        $exists = $query->fetchColumn();
         break;
     case 8: // thread
         $query = $db->prepare("SELECT 1 FROM threads WHERE threadID = :targetID");
         $query->execute([":targetID" => $targetID]);
         $exists = $query->fetchColumn();
         break;
-    case 9: // sound pack (not implemented yet)
+    case 9: // sound pack
+        $query = $db->prepare("SELECT 1 FROM soundpacks WHERE soundID = :targetID");
+        $query->execute([":targetID" => $targetID]);
+        $exists = $query->fetchColumn();
+        break;
     default:
         $exists = false;
 }
@@ -91,15 +97,16 @@ if ($extraID) {
             $query->execute([":targetID" => $targetID, ":extraID" => $gs->getUserID($extraID)]);
             $exists = $query->fetchColumn();
             break;
-        case 7: // sound pack ID (not implemented yet)
-            $exists = false;
+        case 7: // sound pack ID
+            $query = $db->prepare("SELECT 1 FROM comments WHERE commentID = :targetID AND levelID = :extraID AND cType = 6");
+            $query->execute([":targetID" => $targetID, ":extraID" => $extraID]);
+            $exists = $query->fetchColumn();
             break;
         case 8: // message ID
             $query = $db->prepare("SELECT 1 FROM messages
-                JOIN threads ON threads.threadID = messages.threadID
+                JOIN threads ON threads.threadID = messages.toAccountID
                 WHERE messages.messageID = :extraID AND messages.isThreadMessage = 1
-                AND threads.threadID = :targetID AND (messages.accID = threads.threadOwner OR FIND_IN_SET(messages.accID, threads.threadMembers))
-                AND (messages.toAccountID = threads.threadOwner OR FIND_IN_SET(messages.toAccountID, threads.threadMembers))");
+                AND threads.threadID = :targetID AND (messages.accID = threads.threadOwner OR FIND_IN_SET(messages.accID, threads.threadMembers))");
             $query->execute([":extraID" => $extraID, ":targetID" => $targetID]);
             $exists = $query->fetchColumn();
             break;

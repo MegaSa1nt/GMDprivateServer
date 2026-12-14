@@ -18,4 +18,4 @@ $following = $following->fetchAll();
 foreach($following AS &$follow) $usersArray[] = $follow["person2"];
 $usersString = implode(",", $usersArray);
 
-exit($usersString);
+echo !empty($usersString) ? $usersString : 0;
