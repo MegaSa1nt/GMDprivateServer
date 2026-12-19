@@ -22,12 +22,16 @@ if(!isset($_GET["search"])) $_GET["search"] = "";
 if(!isset($_GET["type"])) $_GET["type"] = "";
 if(!isset($_GET["ng"])) $_GET["ng"] = "";
 $srcbtn = $favs = $meta = "";
+$q = "";
+$searchParam = "";
 $ngw = $_GET["ng"] == 1 ? '' : 'AND reuploadID > 0';
 if(!empty(trim(ExploitPatch::rucharclean($_GET["search"])))) {
-	$q = is_numeric(trim(ExploitPatch::rucharclean($_GET["search"]))) ? "ID LIKE '%".trim(ExploitPatch::rucharclean($_GET["search"]))."%'" : "(name LIKE '%".trim(ExploitPatch::rucharclean($_GET["search"]))."%' OR authorName LIKE '%".trim(ExploitPatch::rucharclean($_GET["search"]))."%')";
+	$search = trim(ExploitPatch::rucharclean($_GET["search"]));
+$searchParam = '%'.$search.'%';
+$q = is_numeric($search) ? "ID LIKE :search" : "(name LIKE :search OR authorName LIKE :search)";
 	$srcbtn = '<button type="button" onclick="a(\''.$pagelol.'\', true, true, \'GET\')"  href="'.$_SERVER["SCRIPT_NAME"].'" style="width: 0%;display: flex;margin-left: 5px;align-items: center;justify-content: center;color: indianred; text-decoration:none" class="btn-primary" title="'.$dl->getLocalizedString("searchCancel").'"><i class="fa-solid fa-xmark"></i></button>';
 	$query = $db->prepare("SELECT * FROM songs WHERE isDisabled = 0 AND $q $ngw ORDER BY reuploadTime DESC LIMIT 10 OFFSET $page");
-	$query->execute();
+	$query->execute([':search' => $searchParam]);
 	$result = $query->fetchAll();
 	if(empty($result)) {
 		$dl->printSong('<div class="form">
@@ -72,7 +76,7 @@ $pagel = '<div class="form new-form">
 </form>';
 if(!empty(trim($_GET["search"]))) $query = $db->prepare("SELECT count(*) FROM songs WHERE isDisabled = 0 AND $q $ngw");
 else $query = $db->prepare("SELECT count(*) FROM songs WHERE isDisabled = 0 $ngw");
-$query->execute();
+$query->execute(!empty(trim($_GET["search"])) ? [':search' => $searchParam] : []);
 $packcount = $query->fetchColumn();
 $pagecount = ceil($packcount / 10);
 $bottomrow = $dl->generateBottomRow($pagecount, $actualpage);

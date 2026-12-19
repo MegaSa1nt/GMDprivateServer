@@ -10,6 +10,7 @@ $gs = new mainLib();
 // Initializing variables
 $lvlstring = $userstring = $songsstring = $suggestColumn = $suggestJoin = $timelyColumn = $str = $morejoins = "";
 $lvlsmultistring = $epicParams = [];
+$queryParams = [];
 $order = "uploadDate";
 $orderenabled = $ordergauntlet = $isIDSearch = false;
 $params = ["unlisted = 0", "unlisted2 = 0"];
@@ -32,7 +33,7 @@ $diff = ExploitPatch::numbercolon($_POST["diff"]) ?: '-';
 
 if(!$showAllLevels) {
 	if($gameVersion == 0) $params[] = "levels.gameVersion <= 18";
-	else $params[] = "levels.gameVersion <= '$gameVersion'";
+	else { $params[] = "levels.gameVersion <= :gv"; $queryParams[':gv'] = $gameVersion; }
 }
 if(isset($_POST["original"]) && $_POST["original"] == 1) $params[] = "original = 0";
 if(isset($_POST["coins"]) && $_POST["coins"] == 1) $params[] = "starCoins = 1 AND NOT levels.coins = 0";
@@ -45,8 +46,9 @@ if(isset($_POST["song"]) && $_POST["song"] > 0) {
 	$song = ExploitPatch::number($_POST["song"]);
 	if(!isset($_POST["customSong"])) {
 		$song = $song - 1;
-		$params[] = "audioTrack = '$song' AND songID = 0";
-	} else $params[] = "songID = '$song'";
+		$params[] = "audioTrack = :song AND songID = 0";
+		$queryParams[':song'] = $song;
+	} else { $params[] = "songID = :song"; $queryParams[':song'] = $song; }
 }
 if(isset($_POST["twoPlayer"]) && $_POST["twoPlayer"] == 1) $params[] = "twoPlayer = 1";
 if(isset($_POST["star"]) && $_POST["star"] == 1) $params[] = "NOT starStars = 0";
@@ -121,9 +123,10 @@ switch($type){
 		$order = "likes";
 		if(!empty($str)) {
 			if(is_numeric($str)) {
-				$params = array("levelID = '$str'");
+				$params = array("levelID = :str");
+				$queryParams = [':str' => $str];
 				$isIDSearch = true;
-			} else $params[] = "levelName LIKE '%$str%'";
+			} else { $params[] = "levelName LIKE :str"; $queryParams[':str'] = '%'.$str.'%'; }
 		}
 		break;
 	case 1: // Most downloaded
@@ -139,7 +142,7 @@ switch($type){
 		break;
 	case 5: // Levels per user
 		if($accountID && $gs->getUserID($accountID, $gs->getAccountName($accountID)) == $str) $params = [];
-		$params[] = "levels.userID = '$str'";
+		$params[] = "levels.userID = :str"; $queryParams[':str'] = $str;
 		break;
 	case 6: // Featured
 	case 17: // Featured in GDW
@@ -234,9 +237,9 @@ if($order) $query .= "ORDER BY $order ".($ordergauntlet ? 'ASC' : 'DESC');
 $query .= " LIMIT $maxLevels OFFSET $offset";
 $countquery = "SELECT count(*) $querybase";
 $query = $db->prepare($query);
-$query->execute();
+$query->execute($queryParams);
 $countquery = $db->prepare($countquery);
-$countquery->execute();
+$countquery->execute($queryParams);
 $totallvlcount = $countquery->fetchColumn();
 $result = $query->fetchAll();
 $levelcount = $query->rowCount();

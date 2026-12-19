@@ -43,8 +43,9 @@ if(!empty($search)) {
 				$name = $explode[1];
 				$separator = 'AND';
 			}
-			$songs = $db->prepare("SELECT * FROM songs WHERE (authorName LIKE '%".$author."%' ".$separator." name LIKE '%".$name."%') AND reuploadID > 0 AND isDisabled = 0");
-			$songs->execute();
+			$sql = "SELECT * FROM songs WHERE (authorName LIKE :author " . $separator . " name LIKE :name) AND reuploadID > 0 AND isDisabled = 0";
+			$songs = $db->prepare($sql);
+			$songs->execute([':author' => '%'.$author.'%', ':name' => '%'.$name.'%']);
 			$songs = $songs->fetchAll();
 			foreach($songs as &$song) {
 				$song["download"] = str_replace("http://", 'https://', str_replace("gcsdb/dashboard/", '', $song["download"]));

@@ -42,7 +42,8 @@ if(empty($db)) {
 		}
 	}
 	catch(PDOException $e) {
-		echo "Connection failed: " . $e->getMessage();
+		error_log("Database connection failed: " . $e->getMessage());
+		echo "Connection failed";
 	}
 }
 ?>

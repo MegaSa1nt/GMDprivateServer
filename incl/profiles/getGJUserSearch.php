@@ -11,8 +11,8 @@ $str = ExploitPatch::charclean(ExploitPatch::url_base64_decode($_POST["str"]));
 
 $usersArray = [];
 
-$users = $db->prepare("SELECT * FROM accounts INNER JOIN users ON users.extID = accounts.accountID WHERE accounts.userName LIKE '%".$str."%' LIMIT 10");
-$users->execute();
+$users = $db->prepare("SELECT * FROM accounts INNER JOIN users ON users.extID = accounts.accountID WHERE accounts.userName LIKE :str LIMIT 10");
+$users->execute([':str' => '%'.$str.'%']);
 $users = $users->fetchAll();
 
 foreach($users AS &$user) {
