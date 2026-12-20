@@ -96,7 +96,32 @@ if($result) {
 	// 2.1 stuff
 	$somestring = $result["userID"].",".$result["starStars"].",".$result["starDemon"].",".$result["levelID"].",".$result["starCoins"].",".$result["starFeatured"].",".$pass.",".$feaID;
 	$response .= GenerateHash::genSolo2($somestring);
-	if($daily == 1) {
+	if($binaryVersion >= 42) {
+		$songStrings = [];
+		$extraArtists = [];
+		foreach($songIDs as $songID) {
+			if(!$songID) continue;
+			$songQuery = $db->prepare("SELECT * FROM songs WHERE ID = :songID");
+			$songQuery->execute([':songID' => $songID]);
+			$songString = $gs->getSongString($songQuery->fetch() ?: ["songID" => $songID]);
+			if(!$songString) continue;
+			$parts = explode("~|~15~|~", $songString, 2);
+			$songString = $parts[0];
+			if(!empty($parts[1])) {
+				$pairs = explode(",", $parts[1]);
+				for($i = 0; $i + 1 < count($pairs); $i += 2) $extraArtists[$pairs[$i]] = $pairs[$i + 1];
+			}
+			$songStrings[] = $songString;
+		}
+		$extraArtistNames = [];
+		foreach($extraArtists as $artistID => $artistName) {
+			$extraArtistNames[] = $artistID;
+			$extraArtistNames[] = $artistName;
+		}
+		$deathData = $gs->getLevelDeathData($levelID, 0) ?: "";
+		$userString = $daily == 1 ? $gs->getUserString($result) : "";
+		$response .= "#" . $userString . "#" . implode("~:~", $songStrings) . "#" . implode(",", $extraArtistNames) . "#" . $deathData . "##";
+	} elseif($daily == 1) {
 		$response .= "#" . $gs->getUserString($result);
 	} elseif($binaryVersion == 30) {
 		/*

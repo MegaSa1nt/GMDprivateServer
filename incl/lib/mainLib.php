@@ -3370,6 +3370,73 @@ class mainLib {
 		->setTimestamp()
 		->send();
 	}
+	public function getLevelDeathData($levelID, $levelVersion) {
+		require __DIR__ . "/connection.php";
+		require_once __DIR__ . "/exploitPatch.php";
+
+		if (empty($levelVersion)) {
+			$query = $db->prepare("SELECT MAX(levelVersion) FROM deathdata WHERE levelID = :levelID");
+			$query->execute([":levelID" => $levelID]);
+			$levelVersion = $query->fetchColumn();
+		}
+
+		$query = $db->prepare("SELECT deathMarkers, percentages, completions FROM deathdata WHERE levelID = :levelID AND levelVersion = :levelVersion");
+		$query->execute([":levelID" => $levelID, ":levelVersion" => $levelVersion]);
+		$rows = $query->fetchAll();
+		if (empty($rows)) return ";;";
+
+		$markers = [];
+		$ended = array_fill(0, 101, 0);
+		$completions = 0;
+
+		foreach ($rows as $row) {
+			$completions += (int)$row["completions"];
+
+			foreach (array_chunk(explode(",", $row["deathMarkers"]), 4) as $marker) {
+				if (count($marker) < 4) continue;
+
+				[$x, $y, $deaths, $percent] = array_map("intval", $marker);
+				if ($deaths <= 0) continue;
+				$percent = max(0, min(100, $percent));
+
+				$key = $x . "," . $y;
+				$markers[$key] ??= ["x" => $x, "y" => $y, "deaths" => 0, "percentSum" => 0];
+				$markers[$key]["deaths"] += $deaths;
+				$markers[$key]["percentSum"] += $deaths * $percent;
+			}
+
+			foreach (array_chunk(explode(",", $row["percentages"]), 2) as $pair) {
+				if (count($pair) < 2) continue;
+				[$percent, $deaths] = array_map("intval", $pair);
+				if ($deaths <= 0) continue;
+				$ended[max(0, min(99, $percent))] += $deaths;
+			}
+		}
+
+		$progress = [];
+		$reached = $completions;
+		for ($i = 100; $i >= 0; $i--) {
+			$reached += $ended[$i];
+			$progress[$i] = $reached;
+		}
+		ksort($progress);
+		$progress[] = $progress[0];
+		$progress[] = $completions;
+
+		uasort($markers, fn($a, $b) => $b["deaths"] <=> $a["deaths"]);
+
+		$deathMarkers = [];
+		foreach ($markers as $marker) {
+			$averagePercent = $marker["percentSum"] / $marker["deaths"];
+			$deathPercentage = (int)round($averagePercent * 10);
+			$reachedHere = $progress[(int)round($averagePercent)];
+			$wallPercentage = $reachedHere > 0 ? min(1000, (int)round($marker["deaths"] / $reachedHere * 1000)) : 0;
+			$deathMarkers[] = implode(",", [$marker["x"], $marker["y"], $marker["deaths"], $deathPercentage, $wallPercentage, 0, 0, 0, 0]);
+		}
+
+		$deathData = implode(";", $deathMarkers) . "|" . implode(",", $progress);
+		return ";;" . ExploitPatch::url_base64_encode(gzencode($deathData));
+	}
 	public function getGMDFile($levelID) {
 		require __DIR__."/connection.php";
 		if(!is_numeric($levelID)) return false;
