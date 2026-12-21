@@ -2104,7 +2104,7 @@ class mainLib {
 		return $thread;
 	}
 	public function getAccountThreadIDs($accountID) {
-		require_once __DIR__."/connection.php";
+		require __DIR__."/connection.php";
 		
 		$threadIDs = $db->prepare("SELECT threadIDs FROM accounts WHERE accountID = :accountID");
 		$threadIDs->execute([":accountID" => $accountID]);
@@ -2113,9 +2113,9 @@ class mainLib {
 		return $threadIDs ? implode(",", $threadIDs) : "0";
 	}
 	public function addThreadToAccounts($threadID, $accountIDs) {
-		require_once __DIR__."/connection.php";
+		require __DIR__."/connection.php";
 		
-		$accountIDs = array_filter($accountIDs);
+		$accountIDs = array_filter(array_map("intval", $accountIDs));
 		if(!$threadID || empty($accountIDs)) return;
 		
 		$update = $db->prepare("UPDATE accounts SET threadIDs = CONCAT_WS(',', NULLIF(threadIDs, ''), :threadIDValue) WHERE accountID IN (".implode(",", $accountIDs).") AND NOT FIND_IN_SET(:threadIDCheck, threadIDs)");
