@@ -3435,7 +3435,7 @@ class mainLib {
 		}
 
 		$deathData = implode(";", $deathMarkers) . "|" . implode(",", $progress);
-		return ";;" . ExploitPatch::url_base64_encode(gzencode($deathData));
+		return ";" . $levelVersion . ";" . ExploitPatch::url_base64_encode(gzencode($deathData));
 	}
 	public function getGMDFile($levelID) {
 		require __DIR__."/connection.php";
