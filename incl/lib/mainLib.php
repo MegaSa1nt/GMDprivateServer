@@ -2300,7 +2300,7 @@ class mainLib {
 		
 		$addMembers = $db->prepare("UPDATE threads SET threadMembers = '".$actualThreadMembers."' WHERE threadID = :threadID");
 		$addMembers->execute([":threadID" => $threadID]);
-		$this->addThreadToAccounts($threadID, $actualAddedUsersArray);
+		$this->addThreadToAccounts($threadID, explode(",", $actualThreadMembers));
 		if(!empty($sendMessagesInsertString) && $sendSystemMessage) {
 			$sendMessages = $db->prepare("INSERT INTO messages (userID, userName, subject, body, accID, toAccountID, timestamp, isThreadMessage) VALUES ".$sendMessagesInsertString);
 			$sendMessages->execute();
