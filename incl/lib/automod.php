@@ -130,6 +130,7 @@ class Automod {
 	public static function isLevelsDisabled($disableType = 0) {
 		$actionTypes = self::getLevelsDisableTypes();
 		$isDisabled = self::getLastAutomodAction($actionTypes[$disableType]);
+		if(!$isDisabled) return false;
 		if(!$isDisabled['resolved']) {
 			$disableExpires = $isDisabled['value1'] ?? 0;
 			if($disableExpires <= time()) {
@@ -359,6 +360,7 @@ class Automod {
 	public static function isAccountsDisabled($disableType = 0) {
 		$actionTypes = self::getAccountsDisableTypes();
 		$isDisabled = self::getLastAutomodAction($actionTypes[$disableType]);
+		if(!$isDisabled) return false;
 		if(!$isDisabled['resolved']) {
 			$disableExpires = $isDisabled['value1'] ?? 0;
 			if($disableExpires <= time()) {
@@ -436,7 +438,7 @@ class Automod {
 		require __DIR__."/../../config/security.php";
 		$gs = new mainLib();
 		$returnValue = true;
-		$comments = $db->prepare('SELECT comment, userID FROM comments WHERE timestamp > :time ORDER BY timestamp DESC');
+		$comments = $db->prepare('SELECT comment, userID FROM comments WHERE cType != 8 AND timestamp > :time ORDER BY timestamp DESC');
 		$comments->execute([':time' => time() - $commentsCheckPeriod]);
 		$comments = $comments->fetchAll();
 		$commentsCount = count($comments);
@@ -466,7 +468,7 @@ class Automod {
 			$returnValue = false;
 		}
 		
-		$comments = $db->prepare('SELECT comment FROM comments WHERE timestamp > :time AND userID = :userID ORDER BY timestamp DESC');
+		$comments = $db->prepare('SELECT comment FROM comments WHERE (cType IS NULL OR cType NOT IN (7, 8)) AND timestamp > :time AND userID = :userID ORDER BY timestamp DESC');
 		$comments->execute([':time' => time() - $commentsCheckPeriod, ':userID' => $userID]);
 		$comments = $comments->fetchAll();
 		$commentsCount = count($comments);

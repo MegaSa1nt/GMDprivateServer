@@ -212,13 +212,13 @@ class Commands {
 				if(!$gs->checkPermission($accountID, "commandDelete")) return false;
 				$levelName = $gs->getLevelName($levelID);
 				if(!$levelName) return false;
-				$query = $db->prepare("DELETE FROM comments WHERE levelID = :levelID");
+				$query = $db->prepare("DELETE FROM comments WHERE levelID = :levelID AND cType = 0");
 				$query->execute([':levelID' => $levelID]);
 				$query = $db->prepare("DELETE from levels WHERE levelID = :levelID LIMIT 1");
 				$query->execute([':levelID' => $levelID]);
 				$query = $db->prepare("INSERT INTO modactions (type, value, value2, value3, timestamp, account) VALUES ('6', :value, :value2, :levelID, :timestamp, :id)");
 				$query->execute([':value' => "1", ":value2" => $levelName, ':timestamp' => $uploadDate, ':id' => $accountID, ':levelID' => $levelID]);
-				if(file_exists(__DIR__."../../data/levels/$levelID")) rename(__DIR__."../../data/levels/$levelID", __DIR__."../../data/levels/deleted/$levelID");
+				if(file_exists(__DIR__."/../../data/levels/$levelID")) rename(__DIR__."/../../data/levels/$levelID", __DIR__."/../../data/levels/deleted/$levelID");
 				$gs->sendLogsLevelChangeWebhook($levelID, $accountID, $getLevelData);
 				return 'You successfully deleted '.$levelName.'!';
 				break;
@@ -565,7 +565,7 @@ class Commands {
 			case '!unlockComments':
 			case '!lc':
 			case '!unlc':
-				if(self::ownCommand("lockComments", $accountID, $targetExtID)) {
+				if(self::ownCommand("lockComments", $accountID, $getList['accountID'])) {
 					if(!isset($carray[1])) {
 						$lockArray = ['!lockComments' => 1, '!unlockComments' => 0, '!lc' => 1, '!unlc' => 0];
 						$lockValue = $lockArray[$carray[0]];

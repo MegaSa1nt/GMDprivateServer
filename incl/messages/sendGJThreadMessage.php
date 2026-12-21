@@ -11,14 +11,14 @@ $gs = new mainLib();
 if(Automod::isAccountsDisabled(3)) exit("##P##t=".ExploitPatch::url_base64_encode("Forbidden").":b=".ExploitPatch::url_base64_encode("You cannot send messages for now.")."##P##-1");
 
 $accountID = GJPCheck::getAccountIDOrDie();
-$threadID = ExploitPatch::number($_POST["threadID"]) ?: 0;
-$body = trim(ExploitPatch::rucharclean(ExploitPatch::url_base64_decode($_POST["body"]), 300));
-$subject = trim(ExploitPatch::rucharclean(ExploitPatch::url_base64_decode($_POST["subject"]), 64));
-$description = trim(ExploitPatch::rucharclean(ExploitPatch::url_base64_decode($_POST["description"]), 300));
-$emote = trim(ExploitPatch::charclean(ExploitPatch::url_base64_decode($_POST["emote"]), 100));
-$targets = ExploitPatch::numbercolon(ExploitPatch::url_base64_decode($_POST["targets"]));
-$toAccountID = ExploitPatch::number($_POST["toAccountID"]) ?: 0;
-$isDMThread = $_POST["isDM"] == 1;
+$threadID = ExploitPatch::number($_POST["threadID"] ?? "") ?: 0;
+$body = trim(ExploitPatch::rucharclean(ExploitPatch::url_base64_decode($_POST["body"] ?? ""), 300));
+$subject = trim(ExploitPatch::rucharclean(ExploitPatch::url_base64_decode($_POST["subject"] ?? ""), 64));
+$description = trim(ExploitPatch::rucharclean(ExploitPatch::url_base64_decode($_POST["description"] ?? ""), 300));
+$emote = trim(ExploitPatch::charclean(ExploitPatch::url_base64_decode($_POST["emote"] ?? ""), 100));
+$targets = ExploitPatch::numbercolon(ExploitPatch::url_base64_decode($_POST["targets"] ?? ""));
+$toAccountID = ExploitPatch::number($_POST["toAccountID"] ?? "") ?: 0;
+$isDMThread = ($_POST["isDM"] ?? 0) == 1;
 $canAddWithoutInvite = $gs->checkPermission($accountID, "gameAddMembersWithoutInvite");
 
 $thread = $gs->getThreadByID($threadID);
@@ -29,16 +29,25 @@ if(!$thread) {
 	$friends = $gs->getFriends($accountID);
 	
 	if($isDMThread) {
-		if($account["accountID"] == $accountID) exit("##P##t=".ExploitPatch::url_base64_encode("Forbidden").":b=".ExploitPatch::url_base64_encode("You cannot create a conversation with yourself.")."##P##-1");
-		
-		$account = $db->prepare("SELECT * FROM accounts WHERE accountID = :accountID");
-		$account->execute([":accountID" => $accountID]);
-		$account = $account->fetch();
-		
-		if($account["mS"] == 2) exit("##P##t=".ExploitPatch::url_base64_encode("Forbidden").":b=".ExploitPatch::url_base64_encode("You cannot create a conversation with this player.")."##P##-1");
-		
-		$accountsArray[] = $account["accountID"];
-		if(in_array($account["accountID"], $friends)) $canAddWithoutInvite = true;
+		$forbidden = "##P##t=" . ExploitPatch::url_base64_encode("Forbidden") . ":b=" . ExploitPatch::url_base64_encode("You cannot create a conversation with this player.") . "##P##-1";
+
+		if ($toAccountID <= 0 || $toAccountID == $accountID) exit($forbidden);
+
+		$recipientQuery = $db->prepare("SELECT accountID, mS FROM accounts WHERE accountID = :accountID");
+		$recipientQuery->execute([":accountID" => $toAccountID]);
+		$recipient = $recipientQuery->fetch(PDO::FETCH_ASSOC);
+		if (!$recipient) exit($forbidden);
+
+		$blockQuery = $db->prepare("SELECT 1 FROM blocks WHERE person1 = :recipientID AND person2 = :senderID LIMIT 1");
+		$blockQuery->execute([":recipientID" => $toAccountID, ":senderID" => $accountID]);
+		if ($blockQuery->fetchColumn()) exit($forbidden);
+
+		$isFriend = in_array($toAccountID, $friends);
+		if ($recipient["mS"] == 2 || ($recipient["mS"] > 0 && !$isFriend)) exit($forbidden);
+
+		$accountsArray[] = $toAccountID;
+		if ($isFriend)
+			$canAddWithoutInvite = true;
 	} else {
 		$accountsCount = 0;
 		

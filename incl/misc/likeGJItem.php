@@ -6,7 +6,7 @@ require_once "../lib/mainLib.php";
 $gs = new mainLib();
 
 if(!isset($_POST['itemID']) && !isset($_POST['levelID']))
-	exit(-1);
+	exit("-1");
 
 $type = isset($_POST['type']) ? $_POST['type'] : 1;
 $itemID = ExploitPatch::numbercolon($_POST['itemID']) ?: ExploitPatch::number($_POST['levelID']);
@@ -39,6 +39,12 @@ switch($type){
 		$table = "lists";
 		$column = "listID";
 		break;
+	case 5:
+		$table = "soundpacks";
+		$column = "soundID";
+		break;
+	default:
+		exit("-1");
 }
 
 $query=$db->prepare("SELECT likes FROM $table WHERE $column = :itemID LIMIT 1");

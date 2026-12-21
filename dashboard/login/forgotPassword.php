@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__."/../incl/session.php";
 require "../incl/dashboardLib.php";
 require "../".$dbPath."incl/lib/Captcha.php";
 require "../".$dbPath."config/mail.php";
@@ -35,15 +35,15 @@ if(!empty(ExploitPatch::charclean($_POST['code'])) AND !empty($_POST['password']
 			<h1>'.$dl->getLocalizedString("errorGeneric").'</h1>
 			<form class="form__inner" method="post" action="">
 			<p>'.$dl->getLocalizedString("invalidCaptcha").'</p>
-			<input type="hidden" name="code" value="'.$_POST['code'].'"></input>
-			<input type="hidden" name="password" value="'.$_POST['password'].'"></input>
-			<input type="hidden" name="repeatpassword" value="'.$_POST['repeatpassword'].'"></input>
+			<input type="hidden" name="code" value="'.htmlspecialchars($_POST['code'], ENT_QUOTES).'"></input>
+			<input type="hidden" name="password" value="'.htmlspecialchars($_POST['password'], ENT_QUOTES).'"></input>
+			<input type="hidden" name="repeatpassword" value="'.htmlspecialchars($_POST['repeatpassword'], ENT_QUOTES).'"></input>
 			<button type="button" onclick="a(\'login/forgotPassword.php\', true, false, \'POST\')" class="btn-song">'.$dl->getLocalizedString("tryAgainBTN").'</button>
 			</form>
 		</div>'));
 	}
-	$code = ExploitPatch::charclean($_POST['code']);
-	$accountID = $db->prepare("SELECT accountID FROM accounts WHERE passCode = :code");
+	$code = trim(ExploitPatch::charclean($_POST['code']));
+	$accountID = $db->prepare("SELECT accountID FROM accounts WHERE passCode = :code AND passCode != ''");
 	$accountID->execute([':code' => $code]);
 	$accountID = $accountID->fetchColumn();
 	if(empty($accountID)) {
@@ -61,9 +61,9 @@ if(!empty(ExploitPatch::charclean($_POST['code'])) AND !empty($_POST['password']
 			<h1>'.$dl->getLocalizedString("errorGeneric").'</h1>
 			<form class="form__inner" method="post" action="">
 			<p>'.$dl->getLocalizedString("passDontMatch").'</p>
-			<input type="hidden" name="code" value="'.$_POST['code'].'"></input>
-			<input type="hidden" name="password" value="'.$_POST['password'].'"></input>
-			<input type="hidden" name="repeatpassword" value="'.$_POST['repeatpassword'].'"></input>
+			<input type="hidden" name="code" value="'.htmlspecialchars($_POST['code'], ENT_QUOTES).'"></input>
+			<input type="hidden" name="password" value="'.htmlspecialchars($_POST['password'], ENT_QUOTES).'"></input>
+			<input type="hidden" name="repeatpassword" value="'.htmlspecialchars($_POST['repeatpassword'], ENT_QUOTES).'"></input>
 			<button type="button" onclick="a(\'login/forgotPassword.php\', true, false, \'POST\')" class="btn-song">'.$dl->getLocalizedString("tryAgainBTN").'</button>
 			</form>
 		</div>'));
@@ -82,8 +82,8 @@ if(!empty(ExploitPatch::charclean($_POST['code'])) AND !empty($_POST['password']
 	</form></div>'));
 }
 if(!empty($_GET['code'])) {
-	$code = ExploitPatch::charclean(explode('/', $_GET["code"])[count(explode('/', $_GET["code"]))-1]);
-	$check = $db->prepare("SELECT accountID FROM accounts WHERE passCode = :code");
+	$code = trim(ExploitPatch::charclean(explode('/', $_GET["code"])[count(explode('/', $_GET["code"]))-1]));
+	$check = $db->prepare("SELECT accountID FROM accounts WHERE passCode = :code AND passCode != ''");
 	$check->execute([':code' => $code]);
 	$check = $check->fetch();
 	if(empty($check) || empty($code)) {
@@ -120,7 +120,7 @@ if(!empty($_POST['username']) && !empty($_POST['email'])) {
 	}
 	$username = ExploitPatch::charclean($_POST["username"]);
 	$email = ExploitPatch::rucharclean($_POST["email"]);
-	$check = $db->prepare("SELECT accountID FROM accounts WHERE userName LIKE :username AND email LIKE :email");
+	$check = $db->prepare("SELECT accountID FROM accounts WHERE userName = :username AND email = :email");
 	$check->execute([':username' => $username, ':email' => $email]);
 	$check = $check->fetch();
 	if($check) {

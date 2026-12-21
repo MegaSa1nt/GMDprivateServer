@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__."/../incl/session.php";
 require "../incl/dashboardLib.php";
 require "../".$dbPath."incl/lib/connection.php";
 require "../".$dbPath."config/dashboard.php";
@@ -46,7 +46,7 @@ function generate_timezone_list()
         $offset_prefix = $offset < 0 ? '-' : '+';
         $offset_formatted = gmdate( 'H:i', abs($offset) );
 
-        $pretty_offset = "UTC${offset_prefix}${offset_formatted}";
+        $pretty_offset = "UTC{$offset_prefix}{$offset_formatted}";
 
         $timezone_list .= '<option value="'.$timezone.'">('.$pretty_offset.') '.$timezone.'</option>';
     }
@@ -67,7 +67,7 @@ if((!isset($_SESSION["accountID"]) OR $_SESSION["accountID"] == 0) AND (empty($_
   	die();
 }
 if(!empty($_POST["accountID"])) {
-	$accid = ExploitPatch::remove($_POST["accountID"]);
+	$accid = ExploitPatch::number($_POST["accountID"]);
 	if(!is_numeric($accid)) $userID = $gs->getUserID($accid);
 }
 elseif(isset($_GET["id"])) {

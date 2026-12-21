@@ -22,8 +22,8 @@ $query = $db->prepare("SELECT
     (SELECT SUM(downloads) FROM levels) AS downloads,
     (SELECT SUM(objects) FROM levels) AS objects,
     (SELECT SUM(likes) FROM levels) AS likes,
-    (SELECT (SELECT COUNT(*) FROM comments) + (SELECT COUNT(*) FROM acccomments)) AS totalComments,
-    (SELECT COUNT(*) FROM comments) AS comments,
+    (SELECT (SELECT COUNT(*) FROM comments WHERE cType IS NULL OR cType NOT IN (7, 8) + (SELECT COUNT(*) FROM acccomments)) AS totalComments,
+    (SELECT COUNT(*) FROM comments WHERE cType IS NULL OR cType NOT IN (7, 8)) AS comments,
     (SELECT COUNT(*) FROM acccomments) AS posts,
     (SELECT COUNT(*) FROM replies) AS postReplies,
     (SELECT SUM(stars) FROM users) AS stars,
@@ -61,15 +61,15 @@ $stats = [
     ],
     'downloads' => [
         'total' => (int)$stats['downloads'],
-        'average' => (double)($stats['downloads'] / $stats['levels'])
+        'average' => (float)($stats['downloads'] / $stats['levels'])
     ],
     'objects' => [
         'total' => (int)$stats['objects'],
-        'average' => (double)($stats['objects'] / $stats['levels'])
+        'average' => (float)($stats['objects'] / $stats['levels'])
     ],
     'likes' => [
         'total' => (int)$stats['likes'],
-        'average' => (double)($stats['likes'] / $stats['levels'])
+        'average' => (float)($stats['likes'] / $stats['levels'])
     ],
     'comments' => [
         'total' => (int)$stats['totalComments'],
@@ -79,11 +79,11 @@ $stats = [
     ],
     'gained_stars' => [
         'total' => (int)$stats['stars'],
-        'average' => (double)($stats['stars'] / $stats['users'])
+        'average' => (float)($stats['stars'] / $stats['users'])
     ],
     'creator_points' => [
         'total' => (float)$stats['creatorPoints'],
-        'average' => (double)($stats['creatorPoints'] / $stats['users'])
+        'average' => (float)($stats['creatorPoints'] / $stats['users'])
     ],
     'bans' => [
         'total' => (int)$stats['bannedPlayers'],

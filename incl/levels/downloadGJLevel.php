@@ -85,7 +85,10 @@ if($result) {
 			$desc = ExploitPatch::url_base64_encode($desc);
 		}
 	}
-	$response = "1:".$result["levelID"].":2:".ExploitPatch::translit($result["levelName"]).":3:".$desc.":4:".$levelstring.":5:".$result["levelVersion"].":6:".$result["userID"].":8:10:9:".$result["starDifficulty"].":10:".$result["downloads"].":11:1:12:".$result["audioTrack"].":13:".$result["gameVersion"].":14:".$result["likes"].":17:".$result["starDemon"].":43:".$result["starDemonDiff"].":25:".$result["starAuto"].":18:".$result["starStars"].":19:".$result["starFeatured"].":42:".$result["starEpic"].":45:".$result["objects"].":15:".$result["levelLength"].":30:".$result["original"].":31:".$result['twoPlayer'].":28:".$uploadDate. ":29:".$updateDate. ":35:".$result["songID"].":36:".$result["extraString"].":37:".$result["coins"].":38:".$result["starCoins"].":39:".$result["requestedStars"].":46:".$result["wt"].":47:".$result["wt2"].":48:".$result["settingsString"].":40:".$result["isLDM"].":27:$xorPass:52:".$result["songIDs"].":53:".$result["sfxIDs"].":57:".$result['ts'];
+	$songIDs = array_values(array_filter(array_map("intval", array_merge([$result["songID"]], explode(",", $result["songIDs"]))))) ?: [0];
+	$sfxIDs = array_values(array_filter(array_map("intval", explode(",", $result["sfxIDs"])))) ?: [0];
+	$songSize = $gs->getTotalAudioFilesize($songIDs, $sfxIDs);
+	$response = "1:".$result["levelID"].":2:".ExploitPatch::translit($result["levelName"]).":3:".$desc.":4:".$levelstring.":5:".$result["levelVersion"].":6:".$result["userID"].":8:10:9:".$result["starDifficulty"].":10:".$result["downloads"].":11:1:12:".$result["audioTrack"].":13:".$result["gameVersion"].":14:".$result["likes"].":17:".$result["starDemon"].":43:".$result["starDemonDiff"].":25:".$result["starAuto"].":18:".$result["starStars"].":19:".$result["starFeatured"].":42:".$result["starEpic"].":45:".$result["objects"].":15:".$result["levelLength"].":30:".$result["original"].":31:".$result['twoPlayer'].":28:".$uploadDate. ":29:".$updateDate. ":35:".$result["songID"].":36:".$result["extraString"].":37:".$result["coins"].":38:".$result["starCoins"].":39:".$result["requestedStars"].":46:".$result["wt"].":47:".$result["wt2"].":48:".$result["settingsString"].":40:".$result["isLDM"].":27:$xorPass:52:".$result["songIDs"].":53:".$result["sfxIDs"].":57:".$result['ts'].":54:".$songSize.":62:".$result['uploadDate'].":63:".$result['updateDate'];
 	if($daily == 1) $response .= ":41:".$feaID;
 	if($extras) $response .= ":26:" . $result["levelInfo"];
 	// 2.02 stuff
@@ -93,7 +96,32 @@ if($result) {
 	// 2.1 stuff
 	$somestring = $result["userID"].",".$result["starStars"].",".$result["starDemon"].",".$result["levelID"].",".$result["starCoins"].",".$result["starFeatured"].",".$pass.",".$feaID;
 	$response .= GenerateHash::genSolo2($somestring);
-	if($daily == 1) {
+	if($binaryVersion >= 42) {
+		$songStrings = [];
+		$extraArtists = [];
+		foreach($songIDs as $songID) {
+			if(!$songID) continue;
+			$songQuery = $db->prepare("SELECT * FROM songs WHERE ID = :songID");
+			$songQuery->execute([':songID' => $songID]);
+			$songString = $gs->getSongString($songQuery->fetch() ?: ["songID" => $songID]);
+			if(!$songString) continue;
+			$parts = explode("~|~15~|~", $songString, 2);
+			$songString = $parts[0];
+			if(!empty($parts[1])) {
+				$pairs = explode(",", $parts[1]);
+				for($i = 0; $i + 1 < count($pairs); $i += 2) $extraArtists[$pairs[$i]] = $pairs[$i + 1];
+			}
+			$songStrings[] = $songString;
+		}
+		$extraArtistNames = [];
+		foreach($extraArtists as $artistID => $artistName) {
+			$extraArtistNames[] = $artistID;
+			$extraArtistNames[] = $artistName;
+		}
+		$deathData = $gs->getLevelDeathData($levelID, 0) ?: "";
+		$userString = $daily == 1 ? $gs->getUserString($result) : "";
+		$response .= "#" . $userString . "#" . implode("~:~", $songStrings) . "#" . implode(",", $extraArtistNames) . "#" . $deathData . "##";
+	} elseif($daily == 1) {
 		$response .= "#" . $gs->getUserString($result);
 	} elseif($binaryVersion == 30) {
 		/*

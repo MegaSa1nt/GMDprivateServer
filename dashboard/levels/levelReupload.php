@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__."/../incl/session.php";
 require "../incl/dashboardLib.php";
 require "../".$dbPath."incl/lib/Captcha.php";
 require "../".$dbPath."incl/lib/automod.php";
@@ -46,7 +46,7 @@ if(!empty($_POST["levelid"])) {
 	else $debug = 0;
 	$levelID = ExploitPatch::number($_POST["levelid"]);
 	$url = $_POST["server"];
-	if(mb_substr($url, 0, 4) != 'http') exit($dl->printSong('<div class="form">
+	if(!($resolve = $gs->getPublicResolve($url))) exit($dl->printSong('<div class="form">
 		<h1>'.$dl->getLocalizedString("errorGeneric").'</h1>
 		<form class="form__inner" method="post" action="">
 		<p id="dashboard-error-text">'.$dl->getLocalizedString("invalidPost").'</p>
@@ -62,6 +62,7 @@ if(!empty($_POST["levelid"])) {
 		//echo $udid;
 		$post1 = ['userName' => $usertarg, 'udid' => $udid, 'gjp2' => $passtarg, 'sID' => $sid, 'secret' => 'Wmfv3899gc9'];
 		$ch = curl_init($url . "/accounts/loginGJAccount.php");
+		curl_setopt($ch, CURLOPT_RESOLVE, $resolve);
 		if($proxytype == 1) {
 			curl_setopt($ch, CURLOPT_PROXY, $host);
 		} elseif($proxytype == 2) {
@@ -76,7 +77,6 @@ if(!empty($_POST["levelid"])) {
 		curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 		curl_setopt($ch, CURLOPT_USERAGENT, "");
 		$result = curl_exec($ch);
-		curl_close($ch);
 		if($result == "" OR $result == "-1" OR $result == "No no no") {
 			$errorArray = ["" => $dl->getLocalizedString("errorConnection"), '-1' => $dl->getLocalizedString("wrongNickOrPass"), 'No no no' => $dl->getLocalizedString("robtopLol")];
 			$dl->printSong('<div class="form">
@@ -104,6 +104,7 @@ if(!empty($_POST["levelid"])) {
 		$post['uuid'] = $targetUserID;
 	}
 	$ch = curl_init($url.'/downloadGJLevel22.php');
+	curl_setopt($ch, CURLOPT_RESOLVE, $resolve);
 	// "StackOverflow is a lifesaver" - masckmaster 2023
 	if($proxytype == 1) curl_setopt($ch, CURLOPT_PROXY, $host);
 	elseif($proxytype == 2) {
@@ -116,7 +117,6 @@ if(!empty($_POST["levelid"])) {
 	curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 	curl_setopt($ch, CURLOPT_USERAGENT, "");
 	$result = curl_exec($ch);
-	curl_close($ch);
 	if($result == "" OR $result == "-1" OR $result == "No no no") {
 		$errorArray = ["" => $dl->getLocalizedString("errorConnection"), '-1' => $dl->getLocalizedString("levelNotFound"), 'No no no' => $dl->getLocalizedString("robtopLol")];
 		$dl->printSong('<div class="form">

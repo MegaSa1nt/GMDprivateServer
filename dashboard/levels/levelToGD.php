@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__."/../incl/session.php";
 require "../incl/dashboardLib.php";
 require "../".$dbPath."incl/lib/connection.php";
 require "../".$dbPath."config/proxy.php";
@@ -50,7 +50,7 @@ if(!empty($_POST["usertarg"]) AND !empty($_POST["passtarg"]) AND !empty($_POST["
 	$passtarg = GeneratePass::GJP2fromPassword($_POST["passtarg"]);
 	$levelID = ExploitPatch::number($_POST["levelID"]);
 	$server = trim($_POST["server"]);
-	if(mb_substr($server, 0, 4) != 'http') exit($dl->printSong('<div class="form">
+	if(!($resolve = $gs->getPublicResolve($server))) exit($dl->printSong('<div class="form">
 		<h1>'.$dl->getLocalizedString("errorGeneric").'</h1>
 		<form class="form__inner" method="post" action="">
 		<p id="dashboard-error-text">'.$dl->getLocalizedString("invalidPost").'</p>
@@ -88,6 +88,7 @@ if(!empty($_POST["usertarg"]) AND !empty($_POST["passtarg"]) AND !empty($_POST["
 	//echo $udid;
 	$post = ['userName' => $usertarg, 'udid' => $udid, 'gjp2' => $passtarg, 'sID' => $sid, 'secret' => 'Wmfv3899gc9'];
 	$ch = curl_init($server . "/accounts/loginGJAccount.php");
+	curl_setopt($ch, CURLOPT_RESOLVE, $resolve);
 	if($proxytype == 1) {
 		curl_setopt($ch, CURLOPT_PROXY, $host);
 	} elseif($proxytype == 2) {
@@ -102,7 +103,6 @@ if(!empty($_POST["usertarg"]) AND !empty($_POST["passtarg"]) AND !empty($_POST["
 	curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 	curl_setopt($ch, CURLOPT_USERAGENT, "");
 	$result = curl_exec($ch);
-	curl_close($ch);
 	if($result == "" OR $result == "-1" OR $result == "No no no") {
 		$errorArray = ["" => $dl->getLocalizedString("errorConnection"), '-1' => $dl->getLocalizedString("wrongNickOrPass"), 'No no no' => $dl->getLocalizedString("robtopLol")];
 		$dl->printSong('<div class="form">
@@ -163,6 +163,7 @@ if(!empty($_POST["usertarg"]) AND !empty($_POST["passtarg"]) AND !empty($_POST["
 		var_dump($post);
 	}
 	$ch = curl_init($server . "/uploadGJLevel21.php");
+	curl_setopt($ch, CURLOPT_RESOLVE, $resolve);
 	if($proxytype == 1){
 		curl_setopt($ch, CURLOPT_PROXY, $host);
 	} elseif($proxytype == 2) {
@@ -177,7 +178,6 @@ if(!empty($_POST["usertarg"]) AND !empty($_POST["passtarg"]) AND !empty($_POST["
 	curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 	curl_setopt($ch, CURLOPT_USERAGENT, "");
 	$result = curl_exec($ch);
-	curl_close($ch);
 	if($result == "" OR $result == "-1" OR $result == "No no no"){
 		$errorArray = ["" => $dl->getLocalizedString("errorConnection"), '-1' => $dl->getLocalizedString("reuploadFailed"), 'No no no' => $dl->getLocalizedString("robtopLol")];
 		$dl->printSong('<div class="form">

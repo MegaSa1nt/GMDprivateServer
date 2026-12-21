@@ -347,7 +347,7 @@ class mainLib {
 	}
 	public function getAccountIDFromName($userName) {
 		require __DIR__ . "/connection.php";
-		$query = $db->prepare("SELECT accountID FROM accounts WHERE userName LIKE :usr");
+		$query = $db->prepare("SELECT accountID FROM accounts WHERE userName = :usr");
 		$query->execute([':usr' => $userName]);
 		if ($query->rowCount() > 0) {
 			$accountID = $query->fetchColumn();
@@ -495,7 +495,6 @@ class mainLib {
 		curl_setopt($crl, CURLOPT_RETURNTRANSFER, 1);
 		curl_setopt($crl, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 		$response = curl_exec($crl);
-		curl_close($crl);
 		$responseDecode = json_decode($response, true);
 		$channelID = $responseDecode["id"];
 		//sending the msg
@@ -515,7 +514,6 @@ class mainLib {
 		curl_setopt($crl, CURLOPT_RETURNTRANSFER, 1);
 		curl_setopt($crl, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 		$response = curl_exec($crl);
-		curl_close($crl);
 		return $response;
 	}
 	public function getDiscordAcc($discordID){
@@ -531,7 +529,6 @@ class mainLib {
 		curl_setopt($crl, CURLOPT_RETURNTRANSFER, 1);
 		curl_setopt($crl, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 		$response = curl_exec($crl);
-		curl_close($crl);
 		$userinfo = json_decode($response, true);
 		//var_dump($userinfo);
 		if($userinfo["discriminator"] != "0") $userinfo["discriminator"] = '#'.$userinfo["discriminator"];
@@ -699,7 +696,7 @@ class mainLib {
 		if (isset($_SERVER['HTTP_CF_CONNECTING_IP']) && $this->isCloudFlareIP($_SERVER['REMOTE_ADDR'])) //CLOUDFLARE REVERSE PROXY SUPPORT
   			return $_SERVER['HTTP_CF_CONNECTING_IP'];
 		if(isset($_SERVER['HTTP_X_FORWARDED_FOR']) && ipInRange::ipv4_in_range($_SERVER['REMOTE_ADDR'], '127.0.0.0/8')) //LOCALHOST REVERSE PROXY SUPPORT (7m.pl)
-			return $_SERVER['HTTP_X_FORWARDED_FOR'];
+			return trim(substr(strrchr(','.$_SERVER['HTTP_X_FORWARDED_FOR'], ','), 1));
 		return $_SERVER['REMOTE_ADDR'];
 	}
 	public function checkModIPPermission($permission){
@@ -772,6 +769,12 @@ class mainLib {
 		$query = $db->prepare("SELECT count(*) FROM friendships WHERE person1 = :accountID AND person2 = :targetAccountID OR person1 = :targetAccountID AND person2 = :accountID");
 		$query->execute([':accountID' => $accountID, ':targetAccountID' => $targetAccountID]);
 		return $query->fetchColumn() > 0;
+	}
+	public function getPriority($accountID) {
+		require __DIR__ . "/connection.php";
+		$isAdmin = $db->prepare("SELECT isAdmin FROM accounts WHERE accountID = :accountID");
+		$isAdmin->execute([':accountID' => $accountID]);
+		return $isAdmin->fetchColumn() == 1 ? 99999999 : $this->getMaxValuePermission($accountID, 'priority');
 	}
 	public function getMaxValuePermission($accountID, $permission){
 		if(!is_numeric($accountID)) return false;
@@ -911,20 +914,32 @@ class mainLib {
 			return "-2";
 		}
 	}
+	public function getPublicResolve($url) {
+		// Returns a CURLOPT_RESOLVE pin if $url points to a public IPv4 address, so user-supplied URLs can't reach the local network
+		if(!preg_match('~^(https?)://([A-Za-z0-9.-]+)(?::([0-9]{1,5}))?(?:[/?#]|$)~i', $url, $match)) return false;
+		$ip = gethostbyname($match[2]);
+		if(!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return false;
+		if((ip2long($ip) & 0xFFC00000) == ip2long('100.64.0.0')) return false;
+		$port = !empty($match[3]) ? $match[3] : (strtolower($match[1]) == 'https' ? 443 : 80);
+		return [$match[2].':'.$port.':'.$ip];
+	}
 	public function getFileInfo($url){
-		$ch = curl_init($url);
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
-		curl_setopt($ch, CURLOPT_HEADER, TRUE);
-		//curl_setopt($ch, CURLOPT_NOBODY, TRUE);
-		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, TRUE);
-		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
-		curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
-		$data = curl_exec($ch);
-		$size = curl_getinfo($ch, CURLINFO_CONTENT_LENGTH_DOWNLOAD);
-		$mime = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-		//$status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-		curl_close($ch);
-		return ['size' => $size, 'type' => $mime];
+		for($redirects = 0; $redirects < 5; $redirects++) {
+			$resolve = $this->getPublicResolve($url);
+			if(!$resolve) break;
+			$ch = curl_init($url);
+			curl_setopt($ch, CURLOPT_RESOLVE, $resolve);
+			curl_setopt($ch, CURLOPT_WRITEFUNCTION, function() { return 0; }); // Only the headers are needed, stop before the body
+			curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+			curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+			curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+			curl_exec($ch);
+			$size = curl_getinfo($ch, CURLINFO_CONTENT_LENGTH_DOWNLOAD);
+			$mime = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+			$url = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+			if(!$url) return ['size' => $size, 'type' => $mime];
+		}
+		return ['size' => 0, 'type' => ''];
 	}
 	public function suggestLevel($accountID, $levelID, $difficulty, $stars, $feat, $auto, $demon) {
 		if(!is_numeric($accountID)) return false;
@@ -985,6 +1000,18 @@ class mainLib {
 		}
 		return $user['userName'];
 	}
+	public function getTotalAudioFilesize($songIDs, $sfxIDs) {
+		require __DIR__ . "/connection.php";
+		
+		$query = $db->prepare("SELECT
+			(SELECT COALESCE(SUM(size), 0) FROM songs WHERE ID IN (" . implode(",", array_fill(0, count($songIDs), "?")) . ")) AS songs,
+			(SELECT COALESCE(SUM(size), 0) FROM sfxs WHERE ID IN (" . implode(",", array_fill(0, count($sfxIDs), "?")) . ")) AS sfxs
+		");
+		$query->execute(array_merge($songIDs, $sfxIDs));
+		$sizes = $query->fetch(PDO::FETCH_ASSOC);
+		
+		return (int)($sizes["songs"] * 1_048_576) + $sizes["sfxs"];
+	}
 	public function updateLibraries($token, $expires, $mainServerTime, $type = 0) {
 		require __DIR__ . "/../../config/dashboard.php";
 		$servers = [];
@@ -1015,7 +1042,6 @@ class mainLib {
 				CURLOPT_FOLLOWLOCATION => 1
 			]);
 			$newVersion = (int)curl_exec($curl);
-			curl_close($curl);
 			if($newVersion > $oldVersion[0]) {
 				file_put_contents(__DIR__.'/../../'.$types[$type].'/'.$key.'.txt', $newVersion.', '.time());
 				$download = curl_init($dataUrl.'?token='.$token.'&expires='.$expires.'&dashboard=1');
@@ -1026,7 +1052,6 @@ class mainLib {
 				]);
 				$dat = curl_exec($download);
 				$resultStatus = curl_getinfo($download, CURLINFO_HTTP_CODE);
-				curl_close($download);
 				if($resultStatus == 200) {
 					file_put_contents(__DIR__.'/../../'.$types[$type].'/'.$key.'.dat', $dat);
 					$updatedLib = true;
@@ -2122,7 +2147,7 @@ class mainLib {
 		
 		if(!$isThreadMessage) {
 			$thread = $this->getDMThreadByMembersID($accountID, $targetAccountID);
-			$threadID = $thread["threadID"];
+			if($thread) $threadID = $thread["threadID"];
 		}
 		
 		$updateThread = $db->prepare("UPDATE threads SET lastMessageID = :messageID WHERE threadID = :threadID");
@@ -2140,8 +2165,8 @@ class mainLib {
 			$invitedUsers = "";
 		} else $threadMembers = $accountID;
 		
-		$createGroupThread = $db->prepare("INSERT INTO threads (threadName, threadDesc, threadIcon, threadOwner, threadMembers, invitedUsers, isDMThread, timestamp) VALUES (:threadName, :threadDesc, :threadIcon, :threadOwner, '', '', 0, :timestamp)");
-		$createGroupThread->execute([":threadName" => $threadName, ":threadDesc" => $threadDesc, ":threadIcon" => $threadIcon, ":threadOwner" => $accountID, ":timestamp" => time()]);
+		$createGroupThread = $db->prepare("INSERT INTO threads (threadName, threadDesc, threadIcon, threadOwner, threadMembers, invitedUsers, isDMThread, timestamp) VALUES (:threadName, :threadDesc, :threadIcon, :threadOwner, :threadMembers, '', 0, :timestamp)");
+		$createGroupThread->execute([":threadName" => $threadName, ":threadDesc" => $threadDesc, ":threadIcon" => $threadIcon, ":threadOwner" => $accountID, ":threadMembers" => $threadMembers, ":timestamp" => time()]);
 		$threadID = $db->lastInsertId();
 		
 		if($createWithoutInvite) {
@@ -2180,8 +2205,8 @@ class mainLib {
 			$invitedUsers = $targetAccountID;
 		}
 		
-		$createDMThread = $db->prepare("INSERT INTO threads (threadMembers, invitedUsers, isDMThread, timestamp) VALUES ('', '', 1, :timestamp)");
-		$createDMThread->execute([":timestamp" => time()]);
+		$createDMThread = $db->prepare("INSERT INTO threads (threadMembers, invitedUsers, isDMThread, timestamp) VALUES (:threadMembers, '', 1, :timestamp)");
+		$createDMThread->execute([":threadMembers" => $threadMembers, ":timestamp" => time()]);
 		$threadID = $db->lastInsertId();
 		
 		if($createWithoutInvite) {
@@ -3371,6 +3396,73 @@ class mainLib {
 		->setTimestamp()
 		->send();
 	}
+	public function getLevelDeathData($levelID, $levelVersion) {
+		require __DIR__ . "/connection.php";
+		require_once __DIR__ . "/exploitPatch.php";
+
+		if (empty($levelVersion)) {
+			$query = $db->prepare("SELECT MAX(levelVersion) FROM deathdata WHERE levelID = :levelID");
+			$query->execute([":levelID" => $levelID]);
+			$levelVersion = $query->fetchColumn();
+		}
+
+		$query = $db->prepare("SELECT deathMarkers, percentages, completions FROM deathdata WHERE levelID = :levelID AND levelVersion = :levelVersion");
+		$query->execute([":levelID" => $levelID, ":levelVersion" => $levelVersion]);
+		$rows = $query->fetchAll();
+		if (empty($rows)) return ";;";
+
+		$markers = [];
+		$ended = array_fill(0, 101, 0);
+		$completions = 0;
+
+		foreach ($rows as $row) {
+			$completions += (int)$row["completions"];
+
+			foreach (array_chunk(explode(",", $row["deathMarkers"]), 4) as $marker) {
+				if (count($marker) < 4) continue;
+
+				[$x, $y, $deaths, $percent] = array_map("intval", $marker);
+				if ($deaths <= 0) continue;
+				$percent = max(0, min(100, $percent));
+
+				$key = $x . "," . $y;
+				$markers[$key] ??= ["x" => $x, "y" => $y, "deaths" => 0, "percentSum" => 0];
+				$markers[$key]["deaths"] += $deaths;
+				$markers[$key]["percentSum"] += $deaths * $percent;
+			}
+
+			foreach (array_chunk(explode(",", $row["percentages"]), 2) as $pair) {
+				if (count($pair) < 2) continue;
+				[$percent, $deaths] = array_map("intval", $pair);
+				if ($deaths <= 0) continue;
+				$ended[max(0, min(99, $percent))] += $deaths;
+			}
+		}
+
+		$progress = [];
+		$reached = $completions;
+		for ($i = 100; $i >= 0; $i--) {
+			$reached += $ended[$i];
+			$progress[$i] = $reached;
+		}
+		ksort($progress);
+		$progress[] = $progress[0];
+		$progress[] = $completions;
+
+		uasort($markers, fn($a, $b) => $b["deaths"] <=> $a["deaths"]);
+
+		$deathMarkers = [];
+		foreach ($markers as $marker) {
+			$averagePercent = $marker["percentSum"] / $marker["deaths"];
+			$deathPercentage = (int)round($averagePercent * 10);
+			$reachedHere = $progress[(int)round($averagePercent)];
+			$wallPercentage = $reachedHere > 0 ? min(1000, (int)round($marker["deaths"] / $reachedHere * 1000)) : 0;
+			$deathMarkers[] = implode(",", [$marker["x"], $marker["y"], $marker["deaths"], $deathPercentage, $wallPercentage, 0, 0, 0, 0]);
+		}
+
+		$deathData = implode(";", $deathMarkers) . "|" . implode(",", $progress);
+		return ";" . $levelVersion . ";" . ExploitPatch::url_base64_encode(gzencode($deathData));
+	}
 	public function getGMDFile($levelID) {
 		require __DIR__."/connection.php";
 		if(!is_numeric($levelID)) return false;
@@ -3425,7 +3517,6 @@ class mainLib {
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1); 
 		curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Accept: application/json']);
 		$result = json_decode(curl_exec($ch));
-		curl_close($ch);
 		$url = $result->url;
 		if(!$url) return false;
 		$ch = curl_init($url);
@@ -3487,34 +3578,26 @@ class mainLib {
 			$m->Password = $mailpass;
 			$m->Port = $mailport;
 			if($mailtype) $m->SMTPSecure = $mailtype;
-			else {
-				$m->SMTPSecure = 'tls';
-				$m->SMTPOptions = array(
-					'ssl' => array(
-						'verify_peer' => false,
-						'verify_peer_name' => false,
-						'allow_self_signed' => true
-					)
-				);
-			}
+			else $m->SMTPSecure = 'tls';
 			$m->setFrom($yourmail, $gdps);
 			$m->addAddress($mail, $user);
 			$m->isHTML(true);
+			$host = $mailLinkHost ?: $_SERVER["HTTP_HOST"];
 			if(!$isForgotPass) {
-				$string = $this->randomString(4);
+				$string = bin2hex(random_bytes(16));
 				$query = $db->prepare("UPDATE accounts SET mail = :mail WHERE userName = :user");
 				$query->execute([':mail' => $string, ':user' => $user]);
 				$m->Subject = 'Confirm link';
 				$m->Body = '<h1 align=center>Hello, <b>'.$user.'</b>!</h1><br>
 				<h2 align=center>It seems, that you wanna register new account in <b>'.$gdps.'</b></h2><br>
 				<h2 align=center>Here is your link!</h2><br>
-				<h1 align=center>'.dirname('https://'.$_SERVER["HTTP_HOST"].$_SERVER['REQUEST_URI']).'/activate.php?mail='.$string.'</h1>';
+				<h1 align=center>'.dirname('https://'.$host.$_SERVER['REQUEST_URI']).'/activate.php?mail='.$string.'</h1>';
 			} else {
 				$m->Subject = 'Forgot password?';
 				$m->Body = '<h1 align=center>Hello, <b>'.$user.'</b>!</h1><br>
 				<h2 align=center>It seems, that you forgot your password in <b>'.$gdps.'</b>...</h2><br>
 				<h2 align=center>Here is your link!</h2><br>
-				<h1 align=center>https://'.$_SERVER["HTTP_HOST"].$_SERVER['REQUEST_URI'].'?code='.$isForgotPass.'</h1>';
+				<h1 align=center>https://'.$host.$_SERVER['REQUEST_URI'].'?code='.$isForgotPass.'</h1>';
 			}
 			return $m->send();
 		}

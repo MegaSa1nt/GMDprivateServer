@@ -9,7 +9,8 @@ require "../../config/proxy.php";
 if(empty($_POST["songID"])){
 	exit("-1");
 }
-$songid = ExploitPatch::remove($_POST["songID"]);
+$songid = ExploitPatch::number($_POST["songID"]);
+if($songid === "") exit("-1");
 $query3=$db->prepare("SELECT ID,name,authorID,authorName,size,isDisabled,download FROM songs WHERE ID = :songid LIMIT 1");
 $query3->execute([':songid' => $songid]);
 $librarySong = $gs->getLibrarySongInfo($songid);
@@ -22,6 +23,7 @@ if($query3->rowCount() == 0 && !$librarySong) {
 			'header'  => "Content-type: application/x-www-form-urlencoded\r\n",
 			'method'  => 'POST',
 			'content' => http_build_query($data),
+			'timeout' => 5,
 		),
 	);
 	$context  = stream_context_create($options);
@@ -59,9 +61,10 @@ if($query3->rowCount() == 0 && !$librarySong) {
 		if(!empty($auth)) curl_setopt($ch, CURLOPT_PROXYUSERPWD, $auth); 
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 		curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
+		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 5);
 		curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 		$result = curl_exec($ch);
-		curl_close($ch);
 		if(substr_count($result, "1~|~".$songid."~|~2") != 0){
 			$result = explode('#',$result)[2];
 		}else{
@@ -73,9 +76,11 @@ if($query3->rowCount() == 0 && !$librarySong) {
 			}
 			if(!empty($auth)) curl_setopt($ch, CURLOPT_PROXYUSERPWD, $auth); 
 			curl_setopt($ch, CURLOPT_URL, "https://www.newgrounds.com/audio/listen/".$songid); 
-			curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1); 
-			$songinfo = curl_exec($ch); 
-			curl_close($ch);
+			curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+			curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+			curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+			curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+			$songinfo = curl_exec($ch);
 			if(empty(explode('"url":"', $songinfo)[1])){
 				exit("-1");
 			}
@@ -96,7 +101,7 @@ if($query3->rowCount() == 0 && !$librarySong) {
 	if($result4["isDisabled"] == 1) exit("-2");
 	$dl = $result4["download"];
 	if(strpos($dl, ':') !== false) $dl = urlencode($dl);
-	echo "1~|~".$result4["ID"]."~|~2~|~".ExploitPatch::translit($result4["name"])."~|~3~|~".$result4["authorID"]."~|~4~|~".ExploitPatch::translit($result4["authorName"])."~|~5~|~".$result4["size"]."~|~6~|~~|~7~|~~|~8~|~0~|~10~|~".$dl."";
+	echo "1~|~".$result4["ID"]."~|~2~|~".ExploitPatch::translit($result4["name"])."~|~3~|~".$result4["authorID"]."~|~4~|~".ExploitPatch::translit($result4["authorName"])."~|~5~|~".$result4["size"]."~|~6~|~~|~7~|~~|~8~|~0~|~10~|~".$dl."~|~17~|~".$result4["authorID"].",2,,https://www.newgrounds.com/audio/listen/".$result4["ID"].";"."";
 	if($librarySong) {
 		$artistsNames = [];
 		$artistsArray = explode('.', $result4['artists']);
