@@ -137,6 +137,9 @@ switch($type){
 		$params[] = "uploadDate > $uploadDate ";
 		$order = "likes";
 		break;
+	case 4: // Recent
+		$order = "uploadDate";
+		break;
 	case 5: // Levels per user
 		if($accountID && $gs->getUserID($accountID, $gs->getAccountName($accountID)) == $str) $params = [];
 		$params[] = "levels.userID = '$str'";
@@ -189,6 +192,12 @@ switch($type){
 		$params[] = "timestamp < ".time();
 		$order = "events.feaID";
 		break;
+	case 24: // Reported levels (moderators only)
+		if(!isset($accountID)) $accountID = GJPCheck::getAccountIDOrDie();
+		if(!$gs->checkPermission($accountID, "dashboardModTools")) exit("-1");
+		$morejoins = "INNER JOIN (SELECT DISTINCT targetID FROM reports WHERE type = 1) reports ON reports.targetID = levels.levelID";
+		$order = false;
+		break;
 	case 25: // List levels
 		$listLevels = $gs->getListLevels($str);
 		$params = array("levelID IN (".(ExploitPatch::numbercolon($listLevels) ?: 0).")");
@@ -200,12 +209,23 @@ switch($type){
 		if(!preg_match('/^\d+(,\d+)*$/', $localLevels)) $localLevels = 0;
 		$params[] = "levelID IN ($localLevels)";
 		break;
+	case 8: // Moderator sent levels (same as sent levels)
 	case 27: // Sent levels
 		$suggestColumn = ", s.max_timestamp";
 		$suggestJoin = "LEFT JOIN (SELECT suggestLevelId, MAX(timestamp) as max_timestamp FROM suggest GROUP BY suggestLevelId) s ON levels.levelID = s.suggestLevelId";
 		$params[] = "s.suggestLevelId > 0";
 		if(!$ratedLevelsInSent) $params[] = "starStars = 0";
 		$order = 's.max_timestamp';
+		break;
+	case 29: // GD Lite bonus levels (platformer)
+		$params[] = "levelLength = 5";
+		$order = "uploadDate";
+		break;
+	case 31: // Hyped
+		$suggestJoin = "LEFT JOIN (SELECT suggestLevelId, MAX(timestamp) as max_timestamp FROM suggest GROUP BY suggestLevelId) s ON levels.levelID = s.suggestLevelId";
+		$params[] = "s.suggestLevelId > 0";
+		$params[] = "s.max_timestamp > " . (time() - 7 * 24 * 60 * 60);
+		$order = "(levels.likes + levels.downloads)";
 		break;
 	case 32: // Daily safe, excluding the current daily level
 		$morejoins = "INNER JOIN dailyfeatures ON levels.levelID = dailyfeatures.levelID";
