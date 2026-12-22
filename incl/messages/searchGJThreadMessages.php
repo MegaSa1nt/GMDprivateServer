@@ -32,6 +32,14 @@ if ($thread["isDMThread"]) {
 	$params = [":threadID" => $threadID];
 }
 
+$clearEvent = $db->prepare("SELECT max(value) AS clearedMessageID FROM threadevents WHERE type = 4 AND threadID = :threadID".($thread["isDMThread"] ? " AND accountID = ".$accountID : ""));
+$clearEvent->execute([":threadID" => $threadID]);
+$clearedMessageID = $clearEvent->fetchColumn();
+
+if ($clearedMessageID > 0) {
+    $sql .= " AND messageID > :clearedMessageID";
+    $params[":clearedMessageID"] = $clearedMessageID;
+}
 if ($beforeID > 0) {
     $sql .= " AND messageID < :beforeID";
     $params[":beforeID"] = $beforeID;

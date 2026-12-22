@@ -23,6 +23,10 @@ if(!$thread) exit("##P##t=".ExploitPatch::url_base64_encode("Unknown thread").":
 $threadMembersIDsArray = explode(",", $thread["threadMembers"]);
 if(!in_array($accountID, $threadMembersIDsArray)) exit("##P##t=".ExploitPatch::url_base64_encode("Forbidden").":b=".ExploitPatch::url_base64_encode("You are not member of this thread.")."##P##-1");
 
+$clearEvent = $db->prepare("SELECT max(value) AS clearedMessageID FROM threadevents WHERE type = 4 AND threadID = :threadID".($thread["isDMThread"] ? " AND accountID = ".$accountID : ""));
+$clearEvent->execute([":threadID" => $threadID]);
+$clearedMessageID = $clearEvent->fetchColumn();
+
 if($thread["isDMThread"]) {
 	$isPendingThread = $thread["threadMembers"] == $accountID;
 	if(!$isPendingThread) {
@@ -30,19 +34,19 @@ if($thread["isDMThread"]) {
 		$threadReceiver = $threadMembers[0] == $accountID ? $threadMembers[1] : $threadMembers[0];
 	} else $threadReceiver = $thread["invitedUsers"];
 	
-	$messages = $db->prepare("SELECT * FROM messages WHERE ((((accID = :accountID AND toAccountID = :receiver) OR (accID = :receiver AND toAccountID = :accountID)) AND isThreadMessage = 0) OR (toAccountID = :threadID AND isThreadMessage = 1)) ".($beforeID > 0 ? "AND messageID < ".$beforeID : "")." ".($afterID > 0 ? "AND messageID > ".$afterID : "")." ORDER BY messageID DESC LIMIT ".($mv ? 10 : 50));
+	$messages = $db->prepare("SELECT * FROM messages WHERE ((((accID = :accountID AND toAccountID = :receiver) OR (accID = :receiver AND toAccountID = :accountID)) AND isThreadMessage = 0) OR (toAccountID = :threadID AND isThreadMessage = 1)) ".($clearedMessageID > 0 ? "AND messageID > ".$clearedMessageID : "")." ".($beforeID > 0 ? "AND messageID < ".$beforeID : "")." ".($afterID > 0 ? "AND messageID > ".$afterID : "")." ORDER BY messageID DESC LIMIT ".($mv ? 10 : 50));
 	$messages->execute([':threadID' => $threadID, ':accountID' => $accountID, ':receiver' => $threadReceiver]);
 	$messages = $messages->fetchAll();
 	
-	$messagesCount = $db->prepare("SELECT messageID, count(*) AS messagesCount FROM messages WHERE ((((accID = :accountID AND toAccountID = :receiver) OR (accID = :receiver AND toAccountID = :accountID)) AND isThreadMessage = 0) OR (toAccountID = :threadID AND isThreadMessage = 1)) ORDER BY messageID ASC");
+	$messagesCount = $db->prepare("SELECT messageID, count(*) AS messagesCount FROM messages WHERE ((((accID = :accountID AND toAccountID = :receiver) OR (accID = :receiver AND toAccountID = :accountID)) AND isThreadMessage = 0) OR (toAccountID = :threadID AND isThreadMessage = 1)) ".($clearedMessageID > 0 ? "AND messageID > ".$clearedMessageID : "")." ORDER BY messageID ASC");
 	$messagesCount ->execute([':threadID' => $threadID, ':accountID' => $accountID, ':receiver' => $threadReceiver]);
 	$messagesCount = $messagesCount->fetch();
 } else {
-	$messages = $db->prepare("SELECT * FROM messages WHERE toAccountID = :threadID AND isThreadMessage = 1 ".($beforeID > 0 ? "AND messageID < ".$beforeID : "")." ".($afterID > 0 ? "AND messageID > ".$afterID : "")." ORDER BY messageID DESC LIMIT ".($mv ? 10 : 50));
+	$messages = $db->prepare("SELECT * FROM messages WHERE toAccountID = :threadID AND isThreadMessage = 1 ".($clearedMessageID > 0 ? "AND messageID > ".$clearedMessageID : "")." ".($beforeID > 0 ? "AND messageID < ".$beforeID : "")." ".($afterID > 0 ? "AND messageID > ".$afterID : "")." ORDER BY messageID DESC LIMIT ".($mv ? 10 : 50));
 	$messages->execute([':threadID' => $threadID]);
 	$messages = $messages->fetchAll();
 	
-	$messagesCount = $db->prepare("SELECT messageID, count(*) AS messagesCount FROM messages WHERE toAccountID = :threadID AND isThreadMessage = 1 ORDER BY messageID ASC");
+	$messagesCount = $db->prepare("SELECT messageID, count(*) AS messagesCount FROM messages WHERE toAccountID = :threadID AND isThreadMessage = 1 ".($clearedMessageID > 0 ? "AND messageID > ".$clearedMessageID : "")." ORDER BY messageID ASC");
 	$messagesCount ->execute([':threadID' => $threadID]);
 	$messagesCount = $messagesCount->fetch();
 }
@@ -65,8 +69,8 @@ if(!$mv) {
 
 	if($thread["threadMembers"]) {
 		foreach($threadMembersIDsArray AS &$memberID) {
-			$user["userName"] = $gs->makeClanUsername($user);
 			$user = $usersArray[$memberID];
+			$user["userName"] = $gs->makeClanUsername($user);
 			
 			$threadMembersArray[] = "1:".$user["userName"].":2:".$user["userID"].":9:".$user["icon"].":10:".$user["color1"].":11:".$user["color2"].":51:".$user["color3"].":14:".$user["iconType"].":15:".$user["special"].":16:".$user["extID"].":3:".$user["stars"].":52:".$user["moons"].":4:".$user["demons"].":13:".$user["coins"].":17:".$user["userCoins"].":46:".$user["diamonds"];
 		}
@@ -75,7 +79,7 @@ if(!$mv) {
 	if($thread["formerMembers"]) {
 		$formerMembersIDsArray = explode(",", $thread["formerMembers"]);
 		
-		foreach($formerMembersIDsArray AS &$user) {
+		foreach($formerMembersIDsArray AS &$memberID) {
 			$formerMemberArray = [];
 			$user = $usersArray[$memberID];
 			

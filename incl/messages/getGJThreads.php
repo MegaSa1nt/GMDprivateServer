@@ -45,7 +45,13 @@ if($user) {
 	$filtersArray[] = "threadMembers REGEXP '(\\\D|^)(".$userIDs.")(\\\D|$)'";
 }
 
-$threads = $db->prepare("SELECT *, messages.timestamp AS lastMessageTimestamp FROM threads INNER JOIN messages ON threads.lastMessageID = messages.messageID ".($filtersArray ? " WHERE (".implode(") AND (", $filtersArray).")" : "")." ORDER BY lastMessageTimestamp DESC LIMIT 20 OFFSET ".$offset);
+$pinnedThreadIDsArray = [];
+$pinnedThreadIDsString = $db->prepare("SELECT threadID FROM threadevents WHERE type = 3 AND value = 1 AND accountID = :accountID");
+$pinnedThreadIDsString->execute([":accountID" => $accountID]);
+$pinnedThreadIDsArray = array_map("intval", $pinnedThreadIDsString->fetchAll(PDO::FETCH_COLUMN));
+$pinnedThreadIDsString = !empty($pinnedThreadIDsArray) ? implode(",", $pinnedThreadIDsArray) : "0";
+
+$threads = $db->prepare("SELECT *, messages.timestamp AS lastMessageTimestamp FROM threads INNER JOIN messages ON threads.lastMessageID = messages.messageID ".($filtersArray ? " WHERE (".implode(") AND (", $filtersArray).")" : "")." ORDER BY FIND_IN_SET(threadID, '".$pinnedThreadIDsString."') > 0 DESC, lastMessageTimestamp DESC LIMIT 20 OFFSET ".$offset);
 $threads->execute();
 $threads = $threads->fetchAll();
 
@@ -55,12 +61,22 @@ foreach($threads AS &$thread) {
 }
 
 if(!empty($threadIDs)) { // Yes ik shit code
-	$readThreadIDsArray = $readDMIDsArray = $lastMessageIDsArray = [];
+	$readThreadIDsArray = $readDMIDsArray = $lastMessageIDsArray = $mutedThreadIDsArray = [];
 	$lastThreadMessageIDsSelectString = $lastDMMessageIDsSelectString = "";
 	
 	$readTimes = $db->prepare("SELECT threadID, value FROM threadevents WHERE type = 1 AND accountID = :accountID AND threadID IN (".implode(",", $threadIDs).")");
 	$readTimes->execute([":accountID" => $accountID]);
 	$readTimes = $readTimes->fetchAll();
+	
+	$muteEvents = $db->prepare("SELECT threadID, value FROM threadevents WHERE type = 2 AND accountID = :accountID AND threadID IN (".implode(",", $threadIDs).")");
+	$muteEvents->execute([":accountID" => $accountID]);
+	$muteEvents = $muteEvents->fetchAll();
+	foreach($muteEvents AS &$muteEvent) if($muteEvent["value"]) $mutedThreadIDsArray[] = $muteEvent["threadID"];
+	
+	$pinEvents = $db->prepare("SELECT threadID FROM threadevents WHERE type = 3 AND value = 1 AND accountID = :accountID AND threadID IN (".implode(",", $threadIDs).")");
+	$pinEvents->execute([":accountID" => $accountID]);
+	$pinnedThreadIDsArray = array_map("intval", $pinEvents->fetchAll(PDO::FETCH_COLUMN));
+	
 	if($readTimes) {
 		foreach($readTimes AS &$threadEvent) {
 			$lastMessageIDsArray[] = $threadEvent["value"];
@@ -160,9 +176,9 @@ foreach($threads AS &$thread) {
 		$threadArray[7] = "2"; // Thread members
 		$threadArray[8] = ExploitPatch::url_base64_encode($usersArray[$lastMessageSenderID]["userName"] ?? "");
 		$threadArray[9] = $accountID;
-		$threadArray[10] = "0"; // Is thread muted
+		$threadArray[10] = in_array($thread["threadID"], $mutedThreadIDsArray) ? "1" : "0"; // Is thread muted
 		$threadArray[12] = "1"; // Thread type
-		$threadArray[14] = "0"; // Is thread pinned
+		$threadArray[14] = in_array($thread["threadID"], $pinnedThreadIDsArray) ? "1" : "0"; // Is thread pinned
 		$threadArray[15] = $usersArray[$threadReceiver]["icon"] ?? "";
 		$threadArray[16] = $usersArray[$threadReceiver]["color1"] ?? "";
 		$threadArray[17] = $usersArray[$threadReceiver]["color2"] ?? "";
@@ -182,9 +198,9 @@ foreach($threads AS &$thread) {
 		$threadArray[7] = count(explode(",", $thread["threadMembers"]));
 		$threadArray[8] = ExploitPatch::url_base64_encode($usersArray[$lastMessageSenderID]["userName"] ?? "");
 		$threadArray[9] = $thread["threadOwner"];
-		$threadArray[10] = "0";
+		$threadArray[10] = in_array($thread["threadID"], $mutedThreadIDsArray) ? "1" : "0";
 		$threadArray[12] = "0";
-		$threadArray[14] = "0";
+		$threadArray[14] = in_array($thread["threadID"], $pinnedThreadIDsArray) ? "1" : "0";
 		$threadArray[21] = $thread["threadDesc"];
 		$threadArray[22] = $thread["threadIcon"];
 		$threadArray[23] = $thread["lastMessageTimestamp"];
