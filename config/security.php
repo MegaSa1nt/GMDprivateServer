@@ -26,6 +26,12 @@ $bannedClanTags = [ // Add words to ban if it is a clan tag/if it is in a clan t
 	'fag'
 ];
 
+$filterBlockedText = 2; // 0 = Disabled, 1 = Checks if comment is the word, 2 = Checks if comment contains word
+$blockedText = [
+	'nigg',
+	'fag'
+];
+
 /*
 	Captcha settings
 	Supports: hCaptcha, reCaptcha, Cloudflare Turnstile (why not!)

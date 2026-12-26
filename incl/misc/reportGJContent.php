@@ -121,5 +121,59 @@ $ip = $gs->getIP();
 $query = $db->prepare("INSERT INTO reports (targetID, type, reasons, extraID, hostname) VALUES (:targetID, :type, :reasons, :extraID, :hostname)");
 $query->execute([":targetID" => $targetID, ":type" => $type, ":reasons" => $reasons, ":extraID" => $extraID, ":hostname" => $ip]);
 
+switch($type) {
+    case 0:
+        $query = $db->prepare("SELECT accountID FROM accounts WHERE accountID = :targetID");
+        $query->execute([':targetID' => $targetID]);
+        $reportedAcc = $query->fetchColumn();
+        break;
+    case 1:
+        $query = $db->prepare("SELECT a.accountID FROM levels AS l LEFT JOIN accounts AS a ON a.accountID = l.extID WHERE levelID = :targetID");
+        $query->execute([':targetID' => $targetID]);
+        $reportedAcc = $query->fetchColumn();
+        break;
+    case 2:
+        $query = $db->prepare("SELECT a.accountID FROM lists AS l LEFT JOIN accounts AS a ON a.accountID = l.accountID WHERE listID = :targetID");
+        $query->execute([':targetID' => $targetID]);
+        $reportedAcc = $query->fetchColumn();
+        break;
+    case 3:
+    case 7:
+        $query = $db->prepare("SELECT a.accountID FROM comments AS c LEFT JOIN users AS u ON u.userID = c.userID LEFT JOIN accounts AS a ON a.accountID = u.extID WHERE commentID = :targetID");
+        $query->execute([':targetID' => $targetID]);
+        $reportedAcc = $query->fetchColumn();
+        break;
+    case 4:
+        $query = $db->prepare("SELECT a.accountID FROM acccomments AS ac LEFT JOIN users AS u ON u.userID = ac.userID LEFT JOIN accounts AS a ON a.accountID = u.extID WHERE commentID = :targetID");
+        $query->execute([':targetID' => $targetID]);
+        $reportedAcc = $query->fetchColumn();
+        break;
+    case 8:
+    case 9:
+    default:
+        // Implement soundpacks, and threads later. (I may forgot xD)
+        $reportedAcc = 0;
+        break;
+}
+
+// System for creating/updating cases
+
+$query = $db->prepare("SELECT COUNT(hostname) FROM reports WHERE reportedAcc = :reportedAcc");
+$query->execute([':reportedAcc' => $reportedAcc]);
+$pts = (int)$query->fetchColumn() * 3;
+
+$query = $db->prepare("SELECT accountID FROM cases WHERE accountID = :reportedAcc AND closed = 0");
+$query->execute([':reportedAcc' => $reportedAcc]);
+
+if(empty($query->fetchColumn())) {
+    if($pts >= 9) {
+        $query = $db->prepare("INSERT INTO cases (accountID, points, timestamp) VALUES (:reportedAcc, :pts, :now)");
+        $query->execute([':reportedAcc' => $reportedAcc, ':pts' => $pts, ':now' => time()]);
+    }
+} else {
+    $query = $db->prepare("UPDATE cases SET points = points + 3 WHERE accountID = :reportedAcc AND closed = 0");
+    $query->execute([':reportedAcc' => $reportedAcc]);
+}
+
 echo "1";
 ?>
