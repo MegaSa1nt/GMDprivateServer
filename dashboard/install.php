@@ -513,6 +513,42 @@ if(!$installed) {
 				$fillThreadIDs = $db->prepare("UPDATE accounts SET threadIDs = :threadIDs WHERE accountID = :accountID");
 				foreach($accountThreads AS $memberID => $threadIDs) $fillThreadIDs->execute([":threadIDs" => implode(",", array_unique($threadIDs)), ":accountID" => $memberID]);
 			}
+		$check = $db->query("SHOW TABLES LIKE 'cases'");
+			$exist = $check->fetchAll();
+			if(empty($exist)) $db->query("CREATE TABLE `modcases` (
+				 `caseID` int(11) NOT NULL AUTO_INCREMENT,
+				 `accountID` int(11) NOT NULL DEFAULT 0,
+				 `points` int(11) NOT NULL DEFAULT 0,
+				 `flagType` int(11) NOT NULL DEFAULT 0,
+				 `flagCount` int(11) NOT NULL DEFAULT 0,
+				 `reviewedBy` int(11) NOT NULL DEFAULT 0,
+				 `reviewedAt` int(11) NOT NULL DEFAULT 0,
+				 `reviewType` int(11) NOT NULL DEFAULT 0,
+				 `viewedBy` int(11) NOT NULL DEFAULT 0,
+				 `viewedAt` int(11) NOT NULL DEFAULT 0,
+				 `score` int(11) NOT NULL DEFAULT 0,
+				 `closed` int(11) NOT NULL DEFAULT 0,
+				 `timestamp` int(11) NOT NULL DEFAULT 0,
+				 PRIMARY KEY (`caseID`)
+				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+		$check = $db->query("SHOW TABLES LIKE 'filterCaughts'");
+			$exist = $check->fetchAll();
+			if(empty($exist)) $db->query("CREATE TABLE `filterCaughts` (
+				 `id` int(11) NOT NULL AUTO_INCREMENT,
+				 `userID` int(11) NOT NULL DEFAULT 0,
+				 `content` text NOT NULL,
+				 `timestamp` int(11) NOT NULL DEFAULT 0,
+				 PRIMARY KEY (`id`)
+				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+		$check = $db->query("SHOW COLUMNS FROM `reports` LIKE 'timestamp'");
+			$exist = $check->fetchAll();
+			if(empty($exist)) $db->query("ALTER TABLE `reports` ADD `timestamp` int(11) NOT NULL DEFAULT 0");
+		$check = $db->query("SHOW COLUMNS FROM `accounts` LIKE 'queueMuted'");
+			$exist = $check->fetchAll();
+			if(empty($exist)) $db->query("ALTER TABLE `accounts` ADD `queueMuted` int(11) NOT NULL DEFAULT 0");
+		$check = $db->query("SHOW COLUMNS FROM `users` LIKE 'isTrendingAllowed'");
+			$exist = $check->fetchAll();
+			if(empty($exist)) $db->query("ALTER TABLE `users` ADD `isTrendingAllowed` int(11) NOT NULL DEFAULT 1");
 	$lines = file($dbPath.'config/dashboard.php');
 	$first_line = $lines[2];
 	$lines = array_slice($lines, 1 + 2);
