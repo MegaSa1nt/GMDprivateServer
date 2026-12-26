@@ -24,7 +24,7 @@ if ($query->rowCount() > 0) {
     $query->execute([':targetAccountID' => $targetAccountID]);
     
     if ($automaticCron) Cron::updateFriendsCount($accountID, false);
-    // $gs->logAction($accountID, SOMETHING_NOT_TAKEN, $targetAccountID);
+    $gs->logAction($accountID, 79, $targetAccountID);
 }
 
 echo 1;

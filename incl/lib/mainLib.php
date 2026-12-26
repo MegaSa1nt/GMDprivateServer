@@ -2057,7 +2057,7 @@ class mainLib {
 		
 		$dmThreadsArray = $newDMThreadsArray = $dmThreadsMembersArray = $existingThreadsMembersArray = [];
 		
-		$dmThreads = $db->prepare("SELECT * FROM messages, (SELECT max(messageID) messageIDs, (CASE WHEN accID = :accountID THEN toAccountID ELSE accID END) receiverID FROM messages WHERE accID = :accountID OR toAccountID = :accountID GROUP BY receiverID ORDER BY timestamp DESC) messageIDs INNER JOIN users ON users.extID = receiverID WHERE messageID = messageIDs ORDER BY timestamp ASC");
+		$dmThreads = $db->prepare("SELECT * FROM messages, (SELECT max(messageID) messageIDs, (CASE WHEN accID = :accountID THEN toAccountID ELSE accID END) receiverID FROM messages WHERE (accID = :accountID OR toAccountID = :accountID) AND isThreadMessage = 0 GROUP BY receiverID ORDER BY timestamp DESC) messageIDs INNER JOIN users ON users.extID = receiverID WHERE messageID = messageIDs ORDER BY timestamp ASC");
 		$dmThreads->execute([':accountID' => $accountID]);
 		$dmThreads = $dmThreads->fetchAll();
 		
@@ -2083,6 +2083,12 @@ class mainLib {
 			$syncThreads = $db->prepare("INSERT INTO threads (threadMembers, isDMThread, lastMessageID, timestamp) VALUES ".implode(",", $newDMThreadsArray));
 			$syncThreads->execute();
 		}
+		if(!empty($dmThreadsMembersArray)) {
+			$syncedThreads = $db->prepare("SELECT threadID, threadMembers FROM threads WHERE threadMembers IN ('".implode("','", $dmThreadsMembersArray)."') AND isDMThread = 1");
+			$syncedThreads->execute();
+			foreach($syncedThreads->fetchAll() AS $syncedThread)
+				$this->addThreadToAccounts($syncedThread["threadID"], explode(",", $syncedThread["threadMembers"]));
+		}
 		
 		$this->logAction($accountID, 83);
 	}
@@ -2096,6 +2102,24 @@ class mainLib {
 		$thread = $thread->fetch();
 		
 		return $thread;
+	}
+	public function getAccountThreadIDs($accountID) {
+		require __DIR__."/connection.php";
+		
+		$threadIDs = $db->prepare("SELECT threadIDs FROM accounts WHERE accountID = :accountID");
+		$threadIDs->execute([":accountID" => $accountID]);
+		$threadIDs = array_filter(explode(",", $threadIDs->fetchColumn()));
+		
+		return $threadIDs ? implode(",", $threadIDs) : "0";
+	}
+	public function addThreadToAccounts($threadID, $accountIDs) {
+		require __DIR__."/connection.php";
+		
+		$accountIDs = array_filter(array_map("intval", $accountIDs));
+		if(!$threadID || empty($accountIDs)) return;
+		
+		$update = $db->prepare("UPDATE accounts SET threadIDs = CONCAT_WS(',', NULLIF(threadIDs, ''), :threadIDValue) WHERE accountID IN (".implode(",", $accountIDs).") AND NOT FIND_IN_SET(:threadIDCheck, threadIDs)");
+		$update->execute([":threadIDValue" => $threadID, ":threadIDCheck" => $threadID]);
 	}
 	public function getDMThreadByMembersID($accountID, $targetAccountID) {
 		require __DIR__."/connection.php";
@@ -2128,6 +2152,9 @@ class mainLib {
 		
 		$updateThread = $db->prepare("UPDATE threads SET lastMessageID = :messageID WHERE threadID = :threadID");
 		$updateThread->execute([":messageID" => $messageID, ":threadID" => $threadID]);
+		
+		$currentThread = $this->getThreadByID($threadID);
+		if($currentThread) $this->addThreadToAccounts($threadID, explode(",", $currentThread["threadMembers"]));
 		
 		return ["threadID" => $threadID, "messageID" => $messageID];
 	}
@@ -2211,11 +2238,12 @@ class mainLib {
 		$inviteMembersInsertArray = $sendMessagesInsertArray = [];
 		$inviteMembersInsertString = $sendMessagesInsertString = "";
 		
-		$invitedUsersArray = explode(",", $invitedUsers);
+		$invitedUsersArray = array_unique(explode(",", $invitedUsers));
+		$threadMembersArray = explode(",", $thread["threadMembers"]);
 		$actualInvitedUsersArray = [];
 		
 		foreach($invitedUsersArray AS &$invitedAccountID) {
-			if(!$invitedAccountID || in_array($invitedAccountID, $alreadyInvitedUsersArray) || $accountID == $invitedAccountID) continue;
+			if(!$invitedAccountID || in_array($invitedAccountID, $alreadyInvitedUsersArray) || in_array($invitedAccountID, $threadMembersArray) || $accountID == $invitedAccountID) continue;
 				
 			$systemMessage = ExploitPatch::url_base64_encode(XORCipher::cipher("6,".$accountID.",,".$invitedAccountID.",", 14251));
 			
@@ -2238,7 +2266,7 @@ class mainLib {
 			$sendMessages = $db->prepare("INSERT INTO messages (userID, userName, subject, body, accID, toAccountID, timestamp, isThreadMessage) VALUES ".$sendMessagesInsertString);
 			$sendMessages->execute();
 			
-			$messageID = $db->lastInsertId();
+			$messageID = $db->lastInsertId() + $sendMessages->rowCount() - 1;
 			$lastMessage = $db->prepare("UPDATE threads SET lastMessageID = :messageID WHERE threadID = :threadID");
 			$lastMessage->execute([":messageID" => $messageID, ":threadID" => $threadID]);
 		}
@@ -2276,11 +2304,12 @@ class mainLib {
 		
 		$addMembers = $db->prepare("UPDATE threads SET threadMembers = '".$actualThreadMembers."' WHERE threadID = :threadID");
 		$addMembers->execute([":threadID" => $threadID]);
+		$this->addThreadToAccounts($threadID, explode(",", $actualThreadMembers));
 		if(!empty($sendMessagesInsertString) && $sendSystemMessage) {
 			$sendMessages = $db->prepare("INSERT INTO messages (userID, userName, subject, body, accID, toAccountID, timestamp, isThreadMessage) VALUES ".$sendMessagesInsertString);
 			$sendMessages->execute();
 			
-			$messageID = $db->lastInsertId();
+			$messageID = $db->lastInsertId() + $sendMessages->rowCount() - 1;
 			$lastMessage = $db->prepare("UPDATE threads SET lastMessageID = :messageID WHERE threadID = :threadID");
 			$lastMessage->execute([":messageID" => $messageID, ":threadID" => $threadID]);
 		}
@@ -2410,8 +2439,10 @@ class mainLib {
 		
 		$deleteInvite = $db->prepare("DELETE FROM threadinvites WHERE threadID = :threadID AND toAccountID = :accountID");
 		$deleteInvite->execute([":threadID" => $threadID, ":accountID" => $accountID]);
-		$updateThread = $db->prepare("UPDATE threads SET threadMembers = '".$threadMembers."', invitedUsers = '".$invitedUsers."' WHERE threadID = :threadID");
-		$updateThread->execute([":threadID" => $threadID]);
+		$formerMembers = implode(",", array_diff(explode(",", $thread["formerMembers"]), [$accountID]));
+		$updateThread = $db->prepare("UPDATE threads SET threadMembers = '".$threadMembers."', invitedUsers = '".$invitedUsers."', formerMembers = :formerMembers WHERE threadID = :threadID");
+		$updateThread->execute([":formerMembers" => $formerMembers, ":threadID" => $threadID]);
+		$this->addThreadToAccounts($threadID, [$accountID]);
 		if(!$thread["isDMThread"]) $this->sendThreadSystemMessage($threadID, 2, $inviteAccountID, $accountID);
 		
 		return true;
@@ -2451,6 +2482,211 @@ class mainLib {
 		$this->logAction($accountID, 91, $threadID, $messageID);
 		
 		return true;
+	}
+	public function clearThreadHistory($accountID, $thread) {
+		require __DIR__ . "/connection.php";
+		
+		if (!$thread) return false;
+		if ($thread["isDMThread"] ? !in_array($accountID, explode(",", $thread["threadMembers"])) : $thread["threadOwner"] != $accountID) return false;
+		
+		$threadID = $thread["threadID"];
+		$lastMessageID = $thread["lastMessageID"];
+		
+		$clearEvent = $db->prepare("INSERT INTO threadevents (threadID, type, value, accountID, timestamp) VALUES (:threadID, 4, :value, :accountID, :timestamp)");
+		$clearEvent->execute([":threadID" => $threadID, ":value" => $lastMessageID, ":accountID" => $accountID, ":timestamp" => time()]);
+		
+		if ($thread["isDMThread"]) {
+			$this->markThreadsAsRead($accountID, $threadID);
+			$this->removeThreadFromAccounts($threadID, [$accountID]);
+		} else foreach(explode(",", $thread["threadMembers"]) AS $memberID) $this->readThread($memberID, $threadID, $lastMessageID);
+		
+		return true;
+	}
+	public function markThreadsAsRead($accountID, $threadIDs) {
+		$threadIDsArray = array_filter(explode(",", $threadIDs));
+		if (empty($threadIDsArray)) return false;
+		
+		$markedThreads = false;
+		
+		foreach ($threadIDsArray AS &$threadID) {
+			$thread = $this->getThreadByID($threadID);
+			if (!$thread || !in_array($accountID, explode(",", $thread["threadMembers"]))) continue;
+			
+			$toAccountID = false;
+			if ($thread["isDMThread"]) {
+				if ($thread["threadMembers"] == $accountID) {
+					$toAccountID = $thread["invitedUsers"];
+				} else {
+					$threadMembers = explode(",", $thread["threadMembers"]);
+					$toAccountID = $threadMembers[0] == $accountID ? $threadMembers[1] : $threadMembers[0];
+				}
+			}
+			
+			$this->readThread($accountID, $thread["threadID"], $thread["lastMessageID"], $toAccountID);
+			$markedThreads = true;
+		}
+		
+		return $markedThreads;
+	}
+	public function leaveThread($accountID, $thread) {
+		require __DIR__ . "/connection.php";
+		
+		if (!$thread || $thread["isDMThread"]) return false;
+		
+		$threadID = $thread["threadID"];
+		$threadMembersArray = explode(",", $thread["threadMembers"]);
+		if (!in_array($accountID, $threadMembersArray)) return false;
+		
+		$threadMembersArray = $this->removeArrayElement($threadMembersArray, $accountID);
+		$formerMembers = trim($thread["formerMembers"].",".$accountID, ",");
+		$threadMembers = implode(",", $threadMembersArray);
+		
+		if ($thread["threadOwner"] == $accountID) {
+			if (empty($threadMembers)) {
+				$deleteThread = $db->prepare("DELETE FROM threads WHERE threadID = :threadID");
+				$deleteThread->execute([":threadID" => $threadID]);
+				$deleteInvites = $db->prepare("DELETE FROM threadinvites WHERE threadID = :threadID");
+				$deleteInvites->execute([":threadID" => $threadID]);
+				$deleteEvents = $db->prepare("DELETE FROM threadevents WHERE threadID = :threadID");
+				$deleteEvents->execute([":threadID" => $threadID]);
+				$this->removeThreadFromAccounts($threadID, [$accountID]);
+				$this->logAction($accountID, 92, $threadID);
+				
+				return true;
+			}
+			
+			$newOwnerID = $threadMembersArray[0];
+			
+			$leaveThread = $db->prepare("UPDATE threads SET threadMembers = :threadMembers, formerMembers = :formerMembers, threadOwner = :threadOwner WHERE threadID = :threadID");
+			$leaveThread->execute([":threadMembers" => $threadMembers, ":formerMembers" => $formerMembers, ":threadOwner" => $newOwnerID, ":threadID" => $threadID]);
+			
+			$this->sendThreadSystemMessage($threadID, 3, $accountID);
+			$this->sendThreadSystemMessage($threadID, 5, $accountID, $newOwnerID);
+		} else {
+			$leaveThread = $db->prepare("UPDATE threads SET threadMembers = :threadMembers, formerMembers = :formerMembers WHERE threadID = :threadID");
+			$leaveThread->execute([":threadMembers" => $threadMembers, ":formerMembers" => $formerMembers, ":threadID" => $threadID]);
+			
+			$this->sendThreadSystemMessage($threadID, 3, $accountID);
+		}
+		
+		$this->removeThreadFromAccounts($threadID, [$accountID]);
+		$this->logAction($accountID, 92, $threadID);
+		
+		return true;
+	}
+	public function kickMemberFromThread($accountID, $thread, $kickedAccountID) {
+		require __DIR__ . "/connection.php";
+		
+		if (!$thread || $thread["isDMThread"] || $thread["threadOwner"] != $accountID) return false;
+		
+		$threadID = $thread["threadID"];
+		$threadMembersArray = explode(",", $thread["threadMembers"]);
+		if (!in_array($kickedAccountID, $threadMembersArray) || $kickedAccountID == $accountID) return false;
+		
+		$threadMembersArray = $this->removeArrayElement($threadMembersArray, $kickedAccountID);
+		$formerMembers = trim($thread["formerMembers"]."," . $kickedAccountID, ",");
+		$threadMembers = implode(",", $threadMembersArray);
+		
+		$deleteInvite = $db->prepare("DELETE FROM threadinvites WHERE threadID = :threadID AND toAccountID = :accountID");
+		$deleteInvite->execute([":threadID" => $threadID, ":accountID" => $kickedAccountID]);
+		$kickMember = $db->prepare("UPDATE threads SET threadMembers = :threadMembers, formerMembers = :formerMembers WHERE threadID = :threadID");
+		$kickMember->execute([":threadMembers" => $threadMembers, ":formerMembers" => $formerMembers, ":threadID" => $threadID]);
+		
+		$this->removeThreadFromAccounts($threadID, [$kickedAccountID]);
+		$this->sendThreadSystemMessage($threadID, 4, $accountID, $kickedAccountID);
+		$this->logAction($accountID, 93, $threadID, $kickedAccountID);
+		
+		return true;
+	}
+	public function transferThreadOwnership($accountID, $thread, $newOwnerID) {
+		require __DIR__ . "/connection.php";
+		
+		if (!$thread || $thread["isDMThread"] || $thread["threadOwner"] != $accountID) return false;
+		
+		$threadID = $thread["threadID"];
+		if (!in_array($newOwnerID, explode(",", $thread["threadMembers"]))) return false;
+		
+		$oldOwnerID = $accountID;
+		
+		$transferOwnership = $db->prepare("UPDATE threads SET threadOwner = :threadOwner WHERE threadID = :threadID");
+		$transferOwnership->execute([":threadOwner" => $newOwnerID, ":threadID" => $threadID]);
+		
+		$this->sendThreadSystemMessage($threadID, 5, $oldOwnerID, $newOwnerID);
+		$this->logAction($accountID, 94, $threadID, $newOwnerID);
+		
+		return true;
+	}
+	public function setThreadMute($accountID, $thread, $isMuted) {
+		require __DIR__ . "/connection.php";
+		
+		if (!$thread || !in_array($accountID, explode(",", $thread["threadMembers"]))) return false;
+		
+		$threadID = $thread["threadID"];
+		$isMuted = $isMuted ? 1 : 0;
+		
+		$muteEvent = $db->prepare("SELECT eventID FROM threadevents WHERE type = 2 AND accountID = :accountID AND threadID = :threadID");
+		$muteEvent->execute([":accountID" => $accountID, ":threadID" => $threadID]);
+		$muteEvent = $muteEvent->fetch();
+		
+		if (!$muteEvent) {
+			$insertEvent = $db->prepare("INSERT INTO threadevents (threadID, type, value, accountID, timestamp) VALUES (:threadID, 2, :value, :accountID, :timestamp)");
+			$insertEvent->execute([":threadID" => $threadID, ":value" => $isMuted, ":accountID" => $accountID, ":timestamp" => time()]);
+		} else {
+			$updateEvent = $db->prepare("UPDATE threadevents SET value = :value WHERE eventID = :eventID");
+			$updateEvent->execute([":value" => $isMuted, ":eventID" => $muteEvent["eventID"]]);
+		}
+		
+		return true;
+	}
+	public function takeBackThreadInvite($accountID, $thread, $invitedAccountID) {
+		require __DIR__ . "/connection.php";
+		
+		if (!$thread || $thread["threadOwner"] != $accountID) return false;
+		
+		$threadID = $thread["threadID"];
+		$invitedUsersArray = explode(",", $thread["invitedUsers"]);
+		if (!in_array($invitedAccountID, $invitedUsersArray)) return false;
+		
+		$invitedUsersArray = $this->removeArrayElement($invitedUsersArray, $invitedAccountID);
+		$invitedUsers = implode(",", $invitedUsersArray);
+		
+		$deleteInvite = $db->prepare("DELETE FROM threadinvites WHERE threadID = :threadID AND toAccountID = :accountID");
+		$deleteInvite->execute([":threadID" => $threadID, ":accountID" => $invitedAccountID]);
+		$takeBackInvite = $db->prepare("UPDATE threads SET invitedUsers = :invitedUsers WHERE threadID = :threadID");
+		$takeBackInvite->execute([":invitedUsers" => $invitedUsers, ":threadID" => $threadID]);
+		
+		return true;
+	}
+	public function setThreadPin($accountID, $thread, $isPinned) {
+		require __DIR__ . "/connection.php";
+		
+		if (!$thread || !in_array($accountID, explode(",", $thread["threadMembers"]))) return false;
+		
+		$threadID = $thread["threadID"];
+		$isPinned = $isPinned ? 1 : 0;
+		
+		$pinEvent = $db->prepare("SELECT eventID FROM threadevents WHERE type = 3 AND accountID = :accountID AND threadID = :threadID");
+		$pinEvent->execute([":accountID" => $accountID, ":threadID" => $threadID]);
+		$pinEvent = $pinEvent->fetch();
+		
+		if (!$pinEvent) {
+			$insertEvent = $db->prepare("INSERT INTO threadevents (threadID, type, value, accountID, timestamp) VALUES (:threadID, 3, :value, :accountID, :timestamp)");
+			$insertEvent->execute([":threadID" => $threadID, ":value" => $isPinned, ":accountID" => $accountID, ":timestamp" => time()]);
+		} else {
+			$updateEvent = $db->prepare("UPDATE threadevents SET value = :value WHERE eventID = :eventID");
+			$updateEvent->execute([":value" => $isPinned, ":eventID" => $pinEvent["eventID"]]);
+		}
+		
+		return true;
+	}
+	public function removeThreadFromAccounts($threadID, $accountIDs) {
+		require __DIR__ . "/connection.php";
+		
+		$accountIDs = array_filter(array_map("intval", $accountIDs));
+		if (!$threadID || empty($accountIDs)) return;
+		
+		$update = $db->prepare("UPDATE accounts SET threadIDs = TRIM(BOTH ',' FROM REPLACE(CONCAT(',', threadIDs, ','), CONCAT(',', :threadIDValue, ','), ',')) WHERE accountID IN (".implode(",", $accountIDs).") AND FIND_IN_SET(:threadIDCheck, threadIDs)");
+		$update->execute([":threadIDValue" => $threadID, ":threadIDCheck" => $threadID]);
 	}
 	public function removeArrayElement($array, $value) {
 		$offset = array_search($value, $array);
@@ -3369,6 +3605,73 @@ class mainLib {
 		->setFooter($setFooter, $footerIconURL)
 		->setTimestamp()
 		->send();
+	}
+	public function getLevelDeathData($levelID, $levelVersion) {
+		require __DIR__ . "/connection.php";
+		require_once __DIR__ . "/exploitPatch.php";
+
+		if (empty($levelVersion)) {
+			$query = $db->prepare("SELECT MAX(levelVersion) FROM deathdata WHERE levelID = :levelID");
+			$query->execute([":levelID" => $levelID]);
+			$levelVersion = $query->fetchColumn();
+		}
+
+		$query = $db->prepare("SELECT deathMarkers, percentages, completions FROM deathdata WHERE levelID = :levelID AND levelVersion = :levelVersion");
+		$query->execute([":levelID" => $levelID, ":levelVersion" => $levelVersion]);
+		$rows = $query->fetchAll();
+		if (empty($rows)) return ";;";
+
+		$markers = [];
+		$ended = array_fill(0, 101, 0);
+		$completions = 0;
+
+		foreach ($rows as $row) {
+			$completions += (int)$row["completions"];
+
+			foreach (array_chunk(explode(",", $row["deathMarkers"]), 4) as $marker) {
+				if (count($marker) < 4) continue;
+
+				[$x, $y, $deaths, $percent] = array_map("intval", $marker);
+				if ($deaths <= 0) continue;
+				$percent = max(0, min(100, $percent));
+
+				$key = $x . "," . $y;
+				$markers[$key] ??= ["x" => $x, "y" => $y, "deaths" => 0, "percentSum" => 0];
+				$markers[$key]["deaths"] += $deaths;
+				$markers[$key]["percentSum"] += $deaths * $percent;
+			}
+
+			foreach (array_chunk(explode(",", $row["percentages"]), 2) as $pair) {
+				if (count($pair) < 2) continue;
+				[$percent, $deaths] = array_map("intval", $pair);
+				if ($deaths <= 0) continue;
+				$ended[max(0, min(99, $percent))] += $deaths;
+			}
+		}
+
+		$progress = [];
+		$reached = $completions;
+		for ($i = 100; $i >= 0; $i--) {
+			$reached += $ended[$i];
+			$progress[$i] = $reached;
+		}
+		ksort($progress);
+		$progress[] = $progress[0];
+		$progress[] = $completions;
+
+		uasort($markers, fn($a, $b) => $b["deaths"] <=> $a["deaths"]);
+
+		$deathMarkers = [];
+		foreach ($markers as $marker) {
+			$averagePercent = $marker["percentSum"] / $marker["deaths"];
+			$deathPercentage = (int)round($averagePercent * 10);
+			$reachedHere = $progress[(int)round($averagePercent)];
+			$wallPercentage = $reachedHere > 0 ? min(1000, (int)round($marker["deaths"] / $reachedHere * 1000)) : 0;
+			$deathMarkers[] = implode(",", [$marker["x"], $marker["y"], $marker["deaths"], $deathPercentage, $wallPercentage, 0, 0, 0, 0]);
+		}
+
+		$deathData = implode(";", $deathMarkers) . "|" . implode(",", $progress);
+		return ";" . $levelVersion . ";" . ExploitPatch::url_base64_encode(gzencode($deathData));
 	}
 	public function getGMDFile($levelID) {
 		require __DIR__."/connection.php";

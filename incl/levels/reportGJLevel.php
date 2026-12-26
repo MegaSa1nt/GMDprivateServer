@@ -5,6 +5,7 @@ require "../lib/connection.php";
 require_once "../lib/exploitPatch.php";
 require_once "../lib/mainLib.php";
 $gs = new mainLib();
+if($_POST["gameVersion"] >= 22 && $_POST["binaryVersion"] >= 51) exit("-1"); // 2.209 deprecation
 if($_POST["levelID"]){
 	$levelID =  ExploitPatch::remove($_POST["levelID"]);
 	$ip = $gs->getIP();
