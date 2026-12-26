@@ -42,8 +42,8 @@ $blockedText = [
 
 $enableCaptcha = false;
 $captchaType = 1; // 1 for hCaptcha, 2 for reCaptcha and 3 for CF-Turnstile
-$CaptchaKey = '';
-$CaptchaSecret = '';
+$CaptchaKey = "";
+$CaptchaSecret = "";
 
 /*
 	Block access from free proxies and common VPNs
