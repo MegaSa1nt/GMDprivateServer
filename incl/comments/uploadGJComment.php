@@ -7,6 +7,7 @@ require_once "../lib/GJPCheck.php";
 require_once "../lib/exploitPatch.php";
 require_once "../lib/commands.php";
 require_once "../../config/misc.php";
+require_once "../../config/security.php";
 require_once "../lib/automod.php";
 if(Automod::isLevelsDisabled(1)) exit(($_POST['gameVersion'] > 20 ? 'temp_0_Commenting is currently disabled!' : '-1'));
 $userName = !empty($_POST['userName']) ? ExploitPatch::charclean($_POST['userName']) : "";
@@ -65,9 +66,49 @@ if($checkCommentBan) {
 	
 	exit("temp_".($checkCommentBan['expires'] - time())."_".$returnText);
 }
+$blocked = false;
+if($filterBlockedText >= 1) {
+	$blockedTextList = array_map('strtolower', $blockedText);
+	switch($filterBlockedText) {
+		case 1:
+			if(in_array(strtolower($decodecomment), $blockedText)) {
+				$blocked = true;
+				$query = $db->prepare("INSERT INTO filterCaughts (userID, content, timestamp) VALUES (:userID, :comment, :now)");
+				$query->execute([':userID' => $userID, ':comment' => $decodecomment, ':now' => time()]);
+			}
+			break;
+		case 2:
+			foreach($blockedTextList as $blockedText1) {
+				if(!empty($blockedText1) && mb_strpos(strtolower($decodecomment), $blockedText1) !== false) {			
+					$blocked = true;
+					$query = $db->prepare("INSERT INTO filterCaughts (userID, content, timestamp) VALUES (:userID, :comment, :now)");
+					$query->execute([':userID' => $userID, ':comment' => $decodecomment, ':now' => time()]);
+				}
+			}
+	}
+
+	if(!empty($id)) {
+		$query = $db->prepare("SELECT COUNT(id) FROM filterCaughts WHERE userID = :userID");
+		$query->execute([':userID' => $userID]);
+		$pts = $query->fetchColumn();
+		if($pts >= 9) {
+			$query = $db->prepare("SELECT caseID FROM cases WHERE accountID = :accountID AND closed = 0");
+			$query->execute([':accountID' => $id]);
+			if(empty($query->fetchColumn())) {
+				// TODO: AD Spam and Predator flag types
+				$query = $db->prepare("INSERT INTO cases (accountID, points, flagType, flagCount, score, timestamp) VALUES (:accountID, :pts, 0, :fCount, :score, :now)");
+				$query->execute([':accountID' => $id, ':pts' => $pts, ':fCount' => $pts, ':score' => $pts / 3, ':now' => time()]);
+			} else {
+				$query = $db->prepare("UPDATE cases SET points = points + 1, flagType = 0, flagCount = flagCount + 1, score = points / 3 WHERE accountID = :accountID AND closed = 0");
+				$query->execute([':accountID' => $id]);
+			}
+		}
+	}
+
+}
 $commentTarget = $checkLevelExist->fetch();
 if($cType == 0 && !empty($commentTarget['commentLocked'])) exit("temp_0_Comments on this ".(strpos($levelID, '-') === 0 ? 'list' : 'level')." are locked!");
-if($id != "" AND $comment != "") {
+if($id != "" AND $comment != "" AND !$blocked) {
 	$query = $db->prepare("INSERT INTO comments (userName, comment, levelID, userID, timeStamp, percent, cType) VALUES (:userName, :comment, :levelID, :userID, :uploadDate, :percent, :cType)");
 	$query->execute([':userName' => $userName, ':comment' => $comment, ':levelID' => $levelID, ':userID' => $userID, ':uploadDate' => $uploadDate, ':percent' => $percent, ':cType' => $cType]);
 	$commentID = $db->lastInsertId();
