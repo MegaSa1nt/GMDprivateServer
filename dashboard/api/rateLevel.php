@@ -188,9 +188,11 @@ if (!empty($featuredID) && !empty($feature) && $featuredID >= 1) {
     $query->execute([':value' => $featureState, ':timestamp' => time(), ':id' => $accountID, ':levelID' => $levelID]);
 } else $gs->featureLevel($accountID, $levelID, $feature);
 
-$levelAuthor = $gs->getLevelAuthor($levelID);
-foreach ($gs->getFriends($levelAuthor) AS $follower)
-	$gs->addNotification($follower, 15, $levelID, $levelAuthor, $feature);
+if ($stars > 0) {
+	$levelAuthor = $gs->getLevelAuthor($levelID);
+	foreach ($gs->getFriends($levelAuthor) AS $follower)
+		$gs->addNotification($follower, 15, $levelID, $levelAuthor, (int)$feature);
+}
 
 if ($stars <= 0) $gs->verifyCoinsLevel($accountID, $levelID, 0);
 else $gs->verifyCoinsLevel($accountID, $levelID, isset($_POST['coins']) ? $coins : $query["starCoins"]);
