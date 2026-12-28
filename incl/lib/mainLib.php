@@ -770,6 +770,14 @@ class mainLib {
 		$query->execute([':accountID' => $accountID, ':targetAccountID' => $targetAccountID]);
 		return $query->fetchColumn() > 0;
 	}
+	public function getFollowers($accountID) {
+		require __DIR__ . "/connection.php";
+
+		$query = $db->prepare("SELECT person1 FROM follows WHERE person2 = :accountID");
+		$query->execute([":accountID" => $accountID]);
+
+		return $query->fetchAll(PDO::FETCH_COLUMN);
+	}
 	public function getPriority($accountID) {
 		require __DIR__ . "/connection.php";
 		$isAdmin = $db->prepare("SELECT isAdmin FROM accounts WHERE accountID = :accountID");
@@ -3336,6 +3344,28 @@ class mainLib {
 		$insertAction->execute([':account' => $accountID, ':type' => $type, ':value' => $value1, ':value2' => $value2, ':value3' => $value3, ':value4' => $value4, ':value5' => $value5, ':value6' => $value6, ':timestamp' => time(), ':IP' => $this->getIP()]);
 		return $db->lastInsertId();
 	}
+    public function addNotification($accountID, $type, $value1 = 0, $value2 = 0, $value3 = 0) {
+        require __DIR__ . "/connection.php";
+		
+        $query = $db->prepare("SELECT notifsMask FROM accounts WHERE accountID = :accountID");
+        $query->execute([":accountID" => $accountID]);
+        $mask = $query->fetchColumn();
+        
+        if (($type == 13 && $mask & 16) || ($type == 15 && $mask & 64)) {
+            if ($type == 13) {
+                $query = $db->prepare("SELECT COUNT(*) FROM notifications WHERE accountID = :accountID AND type = :type AND value = :value");
+                $query->execute([":accountID" => $accountID, ":type" => $type, ":value" => $value1]);
+                if ($query->fetchColumn()) return false;
+            }
+
+            $query = $db->prepare("INSERT INTO notifications (accountID, type, value, value2, value3, isNew, timestamp) VALUES (:accountID, :type, :value, :value2, :value3, 1, :timestamp)");
+            $query->execute([":accountID" => $accountID, ":type" => $type, ":value" => $value1, ":value2" => $value2, ":value3" => $value3, ":timestamp" => time()]);
+            
+            return $db->lastInsertId();
+        } else {
+            return false;
+        }
+    }
 	public function sendLevelsWarningWebhook($levelsYesterday, $levelsToday) {
 		require __DIR__."/connection.php";
 		if(!class_exists('ExploitPatch')) require __DIR__."/exploitPatch.php";

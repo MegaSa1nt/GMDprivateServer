@@ -80,6 +80,11 @@ class Commands {
 				}
 				$gs->sendRateWebhook($accountID, $levelID);
 				$gs->sendLogsLevelChangeWebhook($levelID, $accountID, $getLevelData);
+				if(!$onlyRegisterNotificationsIn22091 || ($_POST["gameVersion"] >= 22 && $_POST["binaryVersion"] >= 51)) {
+					$levelAuthor = $gs->getLevelAuthor($levelID);
+					foreach($gs->getFriends($levelAuthor) as $follower)
+						$gs->addNotification($follower, 15, $levelID, $levelAuthor, $starFeatured);
+				}
 				if($automaticCron) Cron::updateCreatorPoints($accountID, false);
 				return 'You successfully rated '.$gs->getLevelName($levelID).' as '.$diffic.', '.$starStars.' star'.($starStars == 1 ? '' : 's').'!';
 				break;
@@ -156,6 +161,11 @@ class Commands {
 				$query->execute([':levelID' => $levelID, ':starFeatured' => $starFeatured]);
 				$query = $db->prepare("INSERT INTO modactions (type, value, value3, timestamp, account) VALUES ('".($column == 'starEpic' ? 4 : 2)."', :value, :levelID, :timestamp, :id)");
 				$query->execute([':value' => ($column == 'starEpic' ? $starArray[$commentarray[0]] - 1 : $starArray[$commentarray[0]]), ':timestamp' => $uploadDate, ':id' => $accountID, ':levelID' => $levelID]);
+				if((!$onlyRegisterNotificationsIn22091 || ($_POST["gameVersion"] >= 22 && $_POST["binaryVersion"] >= 51)) && !empty($starFeatured)) {
+					$levelAuthor = $gs->getLevelAuthor($levelID);
+					foreach($gs->getFriends($levelAuthor) as $follower)
+						$gs->addNotification($follower, 15, $levelID, $levelAuthor, $column == 'starEpic' ? $starFeatured + 1 : 1);
+				}
 				if($automaticCron) Cron::updateCreatorPoints($accountID, false);
 				return $returnText;
 				break;

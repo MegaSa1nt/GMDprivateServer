@@ -15,6 +15,10 @@ if($gs->checkPermission($_SESSION["accountID"], "actionRateStars")) {
   	$gs->featureLevel($_SESSION["accountID"], $levelID, $featured);
   	$gs->verifyCoinsLevel($_SESSION["accountID"], $levelID, 1);
   	$gs->rateLevel($_SESSION["accountID"], $levelID, $stars, $difficulty["diff"], $difficulty["auto"], $difficulty["demon"]);
+
+	$levelAuthor = $gs->getLevelAuthor($levelID);
+	foreach ($gs->getFriends($levelAuthor) AS $follower)
+		$gs->addNotification($follower, 15, $levelID, $levelAuthor, $featured);
 } elseif($gs->checkPermission($_SESSION["accountID"], "actionSuggestRating")) $gs->suggestLevel($_SESSION["accountID"], $levelID, $difficulty["diff"], $stars, $featured, $difficulty["auto"], $difficulty["demon"]);
 header('Location: '.$_SERVER['HTTP_REFERER']);
 ?>

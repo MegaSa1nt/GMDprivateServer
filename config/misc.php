@@ -215,4 +215,14 @@ $maxAudioFilesize = 100;
 	1150 - Limit the maximum amount of death data entries sent to 1,150 (current default on RobTop's servers (or at least what it seems to be))
 */
 $maxDeathDataEntries = 1150;
+
+/*
+	Restrict notifications being registered to 2.2091 requests
+	
+	This setting will restrict notifications' registration to only happen for 2.2091 requests
+	
+	True - notifications will only be registered on 2.2091 requests
+	False - notifications will be registered regardless of the game version
+*/
+$onlyRegisterNotificationsIn22091 = false;
 ?>

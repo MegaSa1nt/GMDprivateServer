@@ -5,35 +5,97 @@ require_once "../lib/exploitPatch.php";
 require_once "../lib/GJPCheck.php";
 require_once "../lib/mainLib.php";
 
-$string = "1:1253292:2:13:3:party:4:Rmlyc3QgRm9sbG93ZXIh:5:U29tZW9uZSBpcyBub3cgPGN5PmZvbGxvd2luZzwvYz4geW91IQ==:6:34 minutes:7:1:8:0:9:0:10:geometry.ach.level01b:11:0:12:0:13:0:14:0:15:0:16:#1:0:10";
-$stringArray = explode(":", $string);
-$stringKeys = [];
+$gs = new mainLib();
 
-for($i = 1; $i < count($stringArray); $i += 2) {
-	$stringKeys[$stringArray[$i - 1]] = $stringArray[$i];
+$accountID = GJPCheck::getAccountIDOrDie();
+
+$mask = ExploitPatch::number($_POST["mask"] ?? "") ?: 65535;
+$page = ExploitPatch::number($_POST["page"] ?? "") ?: 0;
+$total = ExploitPatch::number($_POST["total"] ?? "") ?: 10;
+
+if ($total < 1) $total = 10;
+if ($page < 0) $page = 0;
+if ($total > 10000) $total = 10000;
+if ($page > 1000) $page = 1000;
+
+$total = (int)$total;
+$offset = (int)$page * $total;
+
+$query = $db->prepare("UPDATE IGNORE accounts SET notifsMask = :mask WHERE accountID = :accountID");
+$query->execute([":mask" => $mask, ":accountID" => $accountID]);
+
+$types = [];
+if ($mask & 16) $types[] = "type = 13"; // Followers
+if ($mask & 64) $types[] = "(type = 15 AND value3 BETWEEN 0 AND 4)"; // Friend rates
+
+$where = "accountID = :accountID AND (" . (implode(" OR ", $types) ?: "1 = 0") . ")";
+
+$query = $db->prepare("SELECT COUNT(*) FROM notifications WHERE {$where}");
+$query->execute([":accountID" => $accountID]);
+$totalNotifications = $query->fetchColumn();
+
+$query = $db->prepare("SELECT notifID, type, value, value2, value3, isNew, timestamp FROM notifications WHERE {$where} ORDER BY timestamp DESC, notifID DESC LIMIT {$total} OFFSET {$offset}");
+$query->execute([":accountID" => $accountID]);
+$rows = $query->fetchAll();
+
+$notifications = [];
+foreach ($rows AS $notif) {
+    $title = $description = $emote = $associatedUsername = "";
+    $associatedAccountID = $hasLevel = $levelID = 0;
+
+    switch ($notif["type"]) {
+        case 13:
+            $followers = number_format($notif["value"]);
+
+            $title = $notif["value"] == 1 ? "First Follower!" : "{$followers} Followers!";
+            $description = $notif["value"] == 1 ? "Someone is now <cy>following</c> you!" : "You now have <cy>{$followers}</c> followers!";
+            $emote = "party";
+            break;
+        case 15:
+            switch ($notif["value3"]) {
+                case 0:
+                    $rate = "Rated";
+                    break;
+                case 1:
+                    $rate = "Featured";
+                    break;
+                case 2:
+                    $rate = "Epic";
+                    break;
+                case 3:
+                    $rate = "Legendary";
+                    break;
+                case 4:
+                    $rate = "Mythic";
+                    break;
+                default:
+                    continue 3;
+            }
+
+            $associatedAccountID = $notif["value2"];
+            $associatedUsername = $gs->getAccountName($associatedAccountID);
+            $title = "{$rate}!";
+            $description = "<cg>{$associatedUsername}</c>'s level <cy>{$gs->getLevelName($notif["value"])}</c> is now <co>{$rate}</c>!";
+            $emote = $notif["value3"] != 0 ? strtolower($rate) : "star";
+            $hasLevel = true;
+            $levelID = $notif["value"];
+            break;
+        default:
+            continue 2;
+    }
+
+    $title = ExploitPatch::url_base64_encode($title);
+    $description = ExploitPatch::url_base64_encode($description);
+
+    $notifications[] = "1:{$notif["notifID"]}:2:{$notif["type"]}:3:{$emote}:4:{$title}:5:{$description}:6:{$gs->makeTime($notif["timestamp"])}:7:{$notif["isNew"]}:8:{$hasLevel}:9:{$levelID}:15:{$associatedAccountID}:16:{$associatedUsername}";
 }
 
-$notificationID = "112321";
-$unknown2 = "0";
-$notificationIcon = "keydemon";
-$notificationTitle = ExploitPatch::url_base64_encode("Test notification");
-$notificationDescription = ExploitPatch::url_base64_encode("This is a test notification. авплроавлыогрвлодпва");
-$notificationTime = "15;55";
-$notificationIsNew = "1";
-$unknown8 = "0";
-$unknown9 = "0";
-$notificationAchievement = ""; // put achievement ID here to give this achievement to user
-$unknown11 = "0";
-$unknown12 = "0";
-$notificationHasChest = "1";
-$notificationChestType = "9"; // > 9 crashes game
-$notificationTargetAccountID = "1";
-
-$notificationsArray = [];
-
-for($i = 1; $i < 10; $i++) {
-	$notificationsArray[] = "1:".($notificationID + $i).":2:".$unknown2.":3:".$notificationIcon.":4:".$notificationTitle.":5:".$notificationDescription.":6:".$notificationTime.":7:".$notificationIsNew.":8:".$unknown8.":9:".$unknown9.":10:".$notificationAchievement.":11:".$unknown11.":12:".$unknown12.":13:".$notificationHasChest.":14:".$notificationChestType.":15:".$notificationTargetAccountID;
+if ($rows) {
+    $ids = array_column($rows, "notifID");
+    $placeholders = implode(",", array_fill(0, count($ids), "?"));
+    $query = $db->prepare("UPDATE notifications SET isNew = 0 WHERE notifID IN ({$placeholders})");
+    $query->execute($ids);
 }
 
-exit(implode("|", $notificationsArray)."#1:0:10");
+echo implode("|", $notifications) . "#" . $totalNotifications . ":" . $offset . ":" . $total;
 ?>

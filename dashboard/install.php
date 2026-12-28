@@ -513,6 +513,22 @@ if(!$installed) {
 				$fillThreadIDs = $db->prepare("UPDATE accounts SET threadIDs = :threadIDs WHERE accountID = :accountID");
 				foreach($accountThreads AS $memberID => $threadIDs) $fillThreadIDs->execute([":threadIDs" => implode(",", array_unique($threadIDs)), ":accountID" => $memberID]);
 			}
+		$check = $db->query("SHOW COLUMNS FROM `accounts` LIKE 'notifsMask'");
+			$exist = $check->fetchAll();
+			if(empty($exist)) $db->query("ALTER TABLE `accounts` ADD `notifsMask` INT(11) NOT NULL DEFAULT 65535 AFTER `threadIDs`");
+		$check = $db->query("SHOW TABLES LIKE 'notifications'");
+			$exist = $check->fetchAll();
+			if(empty($exist)) $db->query("CREATE TABLE `notifications` (
+			 `notifID` int(11) NOT NULL AUTO_INCREMENT,
+			 `accountID` int(11) NOT NULL DEFAULT 0,
+			 `type` int(11) NOT NULL DEFAULT 0,
+			 `value` int(11) NOT NULL DEFAULT 0,
+			 `value2` int(11) NOT NULL DEFAULT 0,
+			 `value3` int(11) NOT NULL DEFAULT 0,
+			 `isNew` int(11) NOT NULL DEFAULT 1,
+			 `timestamp` int(11) NOT NULL DEFAULT 0,
+			 PRIMARY KEY (`notifID`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
 	$lines = file($dbPath.'config/dashboard.php');
 	$first_line = $lines[2];
 	$lines = array_slice($lines, 1 + 2);
