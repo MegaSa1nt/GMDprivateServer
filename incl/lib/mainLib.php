@@ -3609,6 +3609,7 @@ class mainLib {
 	public function getLevelDeathData($levelID, $levelVersion) {
 		require __DIR__ . "/connection.php";
 		require_once __DIR__ . "/exploitPatch.php";
+		require_once __DIR__ . "/../../config/misc.php";
 
 		if (empty($levelVersion)) {
 			$query = $db->prepare("SELECT MAX(levelVersion) FROM deathdata WHERE levelID = :levelID");
@@ -3616,7 +3617,7 @@ class mainLib {
 			$levelVersion = $query->fetchColumn();
 		}
 
-		$query = $db->prepare("SELECT deathMarkers, percentages, completions FROM deathdata WHERE levelID = :levelID AND levelVersion = :levelVersion");
+		$query = $db->prepare("SELECT COUNT(*) AS totalDeathDataEntries, deathMarkers, percentages, completions FROM deathdata WHERE levelID = :levelID AND levelVersion = :levelVersion");
 		$query->execute([":levelID" => $levelID, ":levelVersion" => $levelVersion]);
 		$rows = $query->fetchAll();
 		if (empty($rows)) return ";;";
@@ -3671,7 +3672,7 @@ class mainLib {
 		}
 
 		$deathData = implode(";", $deathMarkers) . "|" . implode(",", $progress);
-		return ";" . $levelVersion . ";" . ExploitPatch::url_base64_encode(gzencode($deathData));
+		return (!empty($rows["totalDeathDataEntries"]) ? (int)max(0, min(1000, round(1000 * (1 - pow($rows["totalDeathDataEntries"] / $maxDeathDataEntries, 0.9))))) : 1000) . ";" . $levelVersion . ";" . ExploitPatch::url_base64_encode(gzencode($deathData));
 	}
 	public function getGMDFile($levelID) {
 		require __DIR__."/connection.php";

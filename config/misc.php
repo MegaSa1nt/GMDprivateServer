@@ -205,4 +205,14 @@ $automaticCron = false;
 */
 
 $maxAudioFilesize = 100;
+
+
+/*
+	Limit the amount of death data entries sent by the clients
+	
+	This setting will limit the amount of death entries sent by the clients per level (version) to a certain number, gradually
+	
+	1150 - Limit the maximum amount of death data entries sent to 1,150 (current default on RobTop's servers (or at least what it seems to be))
+*/
+$maxDeathDataEntries = 1150;
 ?>
