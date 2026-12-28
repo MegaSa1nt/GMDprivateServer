@@ -3639,7 +3639,11 @@ class mainLib {
 	public function getLevelDeathData($levelID, $levelVersion) {
 		require __DIR__ . "/connection.php";
 		require_once __DIR__ . "/exploitPatch.php";
-		require_once __DIR__ . "/../../config/misc.php";
+		require __DIR__ . "/../../config/misc.php";
+
+		$query = $db->prepare("SELECT COUNT(*) FROM levels WHERE levelID = :levelID");
+		$query->execute([":levelID" => $levelID]);
+		if (!$query->fetchColumn()) return "0;0;";
 
 		if (empty($levelVersion)) {
 			$query = $db->prepare("SELECT MAX(levelVersion) FROM deathdata WHERE levelID = :levelID");
@@ -3647,10 +3651,10 @@ class mainLib {
 			$levelVersion = $query->fetchColumn();
 		}
 
-		$query = $db->prepare("SELECT COUNT(*) AS totalDeathDataEntries, deathMarkers, percentages, completions FROM deathdata WHERE levelID = :levelID AND levelVersion = :levelVersion");
+		$query = $db->prepare("SELECT deathMarkers, percentages, completions FROM deathdata WHERE levelID = :levelID AND levelVersion = :levelVersion");
 		$query->execute([":levelID" => $levelID, ":levelVersion" => $levelVersion]);
 		$rows = $query->fetchAll();
-		if (empty($rows)) return ";;";
+		if (empty($rows)) return "1000;0;";
 
 		$markers = [];
 		$ended = array_fill(0, 101, 0);
@@ -3695,14 +3699,13 @@ class mainLib {
 		$deathMarkers = [];
 		foreach ($markers as $marker) {
 			$averagePercent = $marker["percentSum"] / $marker["deaths"];
-			$deathPercentage = (int)round($averagePercent * 10);
 			$reachedHere = $progress[(int)round($averagePercent)];
-			$wallPercentage = $reachedHere > 0 ? min(1000, (int)round($marker["deaths"] / $reachedHere * 1000)) : 0;
-			$deathMarkers[] = implode(",", [$marker["x"], $marker["y"], $marker["deaths"], $deathPercentage, $wallPercentage, 0, 0, 0, 0]);
+			$share = $reachedHere > 0 ? min(1000, (int)round($marker["deaths"] / $reachedHere * 1000)) : 0;
+			$deathMarkers[] = implode(",", [$marker["x"], $marker["y"], $marker["deaths"], $share, $share, 0, 0, 0, 0]);
 		}
 
 		$deathData = implode(";", $deathMarkers) . "|" . implode(",", $progress);
-		return (!empty($rows["totalDeathDataEntries"]) ? (int)max(0, min(1000, round(1000 * (1 - pow($rows["totalDeathDataEntries"] / $maxDeathDataEntries, 0.9))))) : 1000) . ";" . $levelVersion . ";" . ExploitPatch::url_base64_encode(gzencode($deathData));
+		return (int)max(0, min(1000, round(1000 * (1 - pow(count($rows) / $maxDeathDataEntries, 0.9))))) . ";" . $levelVersion . ";" . ExploitPatch::url_base64_encode(gzencode($deathData));
 	}
 	public function getGMDFile($levelID) {
 		require __DIR__."/connection.php";
