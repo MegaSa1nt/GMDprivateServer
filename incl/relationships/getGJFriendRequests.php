@@ -21,8 +21,8 @@ switch($getSent) {
 		$countquery = "SELECT count(*) FROM friendreqs WHERE toAccountID = :accountID AND isNew != 2";
 		break;
 	case 1: // Sent requests
-		$query = "SELECT * FROM friendreqs WHERE accountID = :accountID LIMIT 10 OFFSET $offset";
-		$countquery = "SELECT count(*) FROM friendreqs WHERE accountID = :accountID";
+		$query = "SELECT accountID, toAccountID, uploadDate, ID, comment, isNew FROM friendreqs WHERE accountID = :accountID AND isNew != 2 LIMIT 10 OFFSET $offset";
+		$countquery = "SELECT count(*) FROM friendreqs WHERE accountID = :accountID AND isNew != 2";
 		break;
 	case 2: // Ignored requests
 		$query = "SELECT accountID, toAccountID, uploadDate, ID, comment, isNew FROM friendreqs WHERE toAccountID = :accountID AND isNew = 2 LIMIT 10 OFFSET $offset";

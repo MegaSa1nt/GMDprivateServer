@@ -17,9 +17,11 @@ $blocked = $blocked->fetchAll(PDO::FETCH_COLUMN);
 $frSOnly = $db->prepare("SELECT frS FROM `accounts` WHERE accountID = :toAccountID AND frS = 1");
 $frSOnly->execute([':toAccountID' => $toAccountID]);
 $frSOnly = $frSOnly->fetchAll(PDO::FETCH_COLUMN);
-$query = $db->prepare("SELECT count(*) FROM friendreqs WHERE (accountID=:accountID AND toAccountID=:toAccountID) OR (toAccountID=:accountID AND accountID=:toAccountID)");
+$query = $db->prepare("SELECT count(*) FROM friendreqs WHERE ((accountID=:accountID AND toAccountID=:toAccountID) OR (toAccountID=:accountID AND accountID=:toAccountID)) AND isNew != 2");
 $query->execute([':accountID' => $accountID, ':toAccountID' => $toAccountID]);
-if($query->fetchColumn() == 0 && empty($blocked[0]) && empty($frSOnly[0])) {
+$friendsQuery = $db->prepare("SELECT count(*) FROM friendships WHERE (person1 = :accountID AND person2 = :toAccountID) OR (person1 = :toAccountID AND person2 = :accountID)");
+$friendsQuery->execute([':accountID' => $accountID, ':toAccountID' => $toAccountID]);
+if($query->fetchColumn() == 0 && $friendsQuery->fetchColumn() == 0 && empty($blocked[0]) && empty($frSOnly[0])) {
 	$query = $db->prepare("INSERT INTO friendreqs (accountID, toAccountID, comment, uploadDate)
 	VALUES (:accountID, :toAccountID, :comment, :uploadDate)");
 	$query->execute([':accountID' => $accountID, ':toAccountID' => $toAccountID, ':comment' => $comment, ':uploadDate' => $uploadDate]);

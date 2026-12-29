@@ -128,10 +128,12 @@ if($isSelf) {
 		$friendRequest->execute([":accountID" => $accountID, ":targetAccountID" => $targetAccountID, ":timestamp" => time() - 10368000]);
 		$friendRequest = $friendRequest->fetch();
 		
-		if($friendRequest["person1"] == $accountID) $friendState = 4;
-		else {
-			$uploadDate = $gs->makeTime($friendRequest["uploadDate"]);
-			$friendState = "3:32:".$friendRequest["ID"].":35:".$friendRequest["comment"].":37:".$uploadDate;
+		if(!empty($friendRequest)) {
+			if($friendRequest["accountID"] == $accountID) $friendState = 4;
+			else {
+				$uploadDate = $gs->makeTime($friendRequest["uploadDate"]);
+				$friendState = "3:32:".$friendRequest["ID"].":35:".$friendRequest["comment"].":37:".$uploadDate;
+			}
 		}
 	}
 }
