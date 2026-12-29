@@ -69,13 +69,41 @@ $creatorPoints = round($person["creatorPoints"], PHP_ROUND_HALF_DOWN);
 $modBadge = $gs->getMaxValuePermission($targetAccountID, "modBadgeLevel");
 
 if($isSelf) {
-    $newMessagesCount = $db->prepare("SELECT count(*) FROM messages INNER JOIN accounts ON accounts.accountID = :accountID WHERE ((messages.toAccountID = accounts.accountID AND messages.isThreadMessage = 0) OR (FIND_IN_SET(messages.toAccountID, accounts.threadIDs) AND messages.isThreadMessage = 1 AND messages.accID != accounts.accountID)) AND messages.isNew = 0 AND messages.isDeleted = 0");
+    $newMessagesCount = $db->prepare("SELECT count(*) FROM messages WHERE toAccountID = :accountID AND isThreadMessage = 0 AND isNew = 0 AND isDeleted = 0");
     $newMessagesCount->execute([":accountID" => $accountID]);
-    $newMessagesCount = $newMessagesCount->fetchColumn();
+    $newMessagesCount = (int)$newMessagesCount->fetchColumn();
+
+    $threadIDs = array_values(array_filter(array_map("intval", explode(",", $person["threadIDs"]))));
+    if ($threadIDs) {
+        $params = [":accountID" => $accountID];
+        $placeholders = [];
+        foreach ($threadIDs AS $i => $threadID) {
+            $placeholders[] = ":threadID$i";
+            $params[":threadID$i"] = $threadID;
+        }
+        $threadQuery = $db->prepare("SELECT count(*) FROM messages WHERE isThreadMessage = 1 AND isNew = 0 AND isDeleted = 0 AND accID != :accountID AND toAccountID IN (" . implode(",", $placeholders) . ")");
+        $threadQuery->execute($params);
+        $newMessagesCount += (int)$threadQuery->fetchColumn();
+    }
 	
-	$newNotifications = $db->prepare("SELECT count(*) FROM notifications WHERE accountID = :accountID AND isNew = 1");
-	$newNotifications->execute([":accountID" => $accountID]);
-	$newNotifications = $newNotifications->fetchColumn();
+    $notifsMask = $person["notifsMask"] ?? 65535;
+    $notifTypes = [];
+    if ($notifsMask & 3) $notifTypes[] = 10;
+    if ($notifsMask & 4) $notifTypes[] = 11;
+    if ($notifsMask & 16) $notifTypes[] = 13;
+    if ($notifsMask & 64) $notifTypes[] = 15;
+    $newNotifications = 0;
+    if ($notifTypes) {
+        $params = [":accountID" => $accountID];
+        $placeholders = [];
+        foreach ($notifTypes as $i => $type) {
+            $placeholders[] = ":type$i";
+            $params[":type$i"] = $type;
+        }
+        $notifQuery = $db->prepare("SELECT count(*) FROM notifications WHERE accountID = :accountID AND isNew = 1 AND type IN (" . implode(",", $placeholders) . ")");
+        $notifQuery->execute($params);
+        $newNotifications = $notifQuery->fetchColumn();
+    }
 	
 	$newFriendRequestsCount = $db->prepare("SELECT count(*) FROM friendreqs WHERE toAccountID = :accountID AND isNew != 2 AND uploadDate >= :timestamp");
 	$newFriendRequestsCount->execute([":accountID" => $accountID, ":timestamp" => time() - 10368000]); // Friend requests expire after 120 days

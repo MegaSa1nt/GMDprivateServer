@@ -116,7 +116,7 @@ if($levelString != "" AND $levelName != "") {
 		Automod::checkLevelsCount();
 		if($automaticCron) Cron::updateSongsUsage($id, false);
 
-		if (!$onlyRegisterNotificationsIn22091 || ($gameVersion >= 22 && $binaryVersion >= 51)) {
+		if ((!$onlyRegisterNotificationsIn22091 || ($gameVersion >= 22 && $binaryVersion >= 51)) && is_numeric($id)) {
 			switch ($notify) {
 				case 3:
 					foreach (array_unique(array_merge($gs->getFriends($id), $gs->getFollowers($id))) AS $notified)

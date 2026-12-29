@@ -69,9 +69,9 @@ if($result) {
 		$query2->execute([':levelID' => $levelID]);
 		$query6 = $db->prepare("INSERT INTO actions_downloads (levelID, ip) VALUES (:levelID,INET6_ATON(:ip))");
 		$query6->execute([':levelID' => $levelID, ':ip' => $ip]);
+		if (in_array($result["downloads"] + 1, [100, 250, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000]))
+			$gs->addNotification($result["extID"], 11, $result["downloads"] + 1, $levelID);
 	}
-	if (in_array($result["downloads"] + 1, [100, 250, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000]))
-		$gs->addNotification($result["extID"], 11, $result["downloads"] + 1, $levelID);
 	$uploadDate = $gs->makeTime($result["uploadDate"]);
 	$updateDate = $gs->makeTime($result["updateDate"]);
 	$pass = $result["password"];
