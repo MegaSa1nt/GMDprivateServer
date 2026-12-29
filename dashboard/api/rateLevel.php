@@ -190,8 +190,8 @@ if (!empty($featuredID) && !empty($feature) && $featuredID >= 1) {
 
 if ($stars > 0) {
 	$levelAuthor = $gs->getLevelAuthor($levelID);
-	foreach ($gs->getFriends($levelAuthor) AS $follower)
-		$gs->addNotification($follower, 15, $levelID, $levelAuthor, (int)$feature);
+	foreach ($gs->getFriends($levelAuthor) AS $friend)
+		$gs->addNotification($friend, 15, $levelID, $levelAuthor, (int)$feature);
 }
 
 if ($stars <= 0) $gs->verifyCoinsLevel($accountID, $levelID, 0);

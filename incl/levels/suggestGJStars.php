@@ -19,8 +19,8 @@ if($gs->checkPermission($accountID, "actionRateStars")) {
 	if (!$onlyRegisterNotificationsIn22091 || ($_POST["gameVersion"] >= 22 && $_POST["binaryVersion"] >= 51)) {
 		$levelAuthor = $gs->getLevelAuthor($levelID);
 
-		foreach ($gs->getFriends($levelAuthor) AS $follower)
-			$gs->addNotification($follower, 15, $levelID, $levelAuthor, $feature);
+		foreach ($gs->getFriends($levelAuthor) AS $friend)
+			$gs->addNotification($friend, 15, $levelID, $levelAuthor, $feature);
 	}
 
 	exit('1');

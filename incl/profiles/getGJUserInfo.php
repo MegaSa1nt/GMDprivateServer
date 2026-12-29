@@ -69,8 +69,13 @@ $creatorPoints = round($person["creatorPoints"], PHP_ROUND_HALF_DOWN);
 $modBadge = $gs->getMaxValuePermission($targetAccountID, "modBadgeLevel");
 
 if($isSelf) {
-	$newMessagesCount = 0; // Will make threads count later
-	$newNotifications = 0;
+    $newMessagesCount = $db->prepare("SELECT count(*) FROM messages INNER JOIN accounts ON accounts.accountID = :accountID WHERE ((messages.toAccountID = accounts.accountID AND messages.isThreadMessage = 0) OR (FIND_IN_SET(messages.toAccountID, accounts.threadIDs) AND messages.isThreadMessage = 1 AND messages.accID != accounts.accountID)) AND messages.isNew = 0 AND messages.isDeleted = 0");
+    $newMessagesCount->execute([":accountID" => $accountID]);
+    $newMessagesCount = $newMessagesCount->fetchColumn();
+	
+	$newNotifications = $db->prepare("SELECT count(*) FROM notifications WHERE accountID = :accountID AND isNew = 1");
+	$newNotifications->execute([":accountID" => $accountID]);
+	$newNotifications = $newNotifications->fetchColumn();
 	
 	$newFriendRequestsCount = $db->prepare("SELECT count(*) FROM friendreqs WHERE toAccountID = :accountID AND isNew != 2 AND uploadDate >= :timestamp");
 	$newFriendRequestsCount->execute([":accountID" => $accountID, ":timestamp" => time() - 10368000]); // Friend requests expire after 120 days

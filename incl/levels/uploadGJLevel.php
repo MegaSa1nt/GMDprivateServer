@@ -60,6 +60,7 @@ $settingsString = !empty($_POST["settingsString"]) ? ExploitPatch::remove($_POST
 $songIDs = !empty($_POST["songIDs"]) ? ExploitPatch::numbercolon($_POST["songIDs"]) : '';
 $sfxIDs = !empty($_POST["sfxIDs"]) ? ExploitPatch::numbercolon($_POST["sfxIDs"]) : '';
 $ts = !empty($_POST["ts"]) ? ExploitPatch::number($_POST["ts"]) : 0;
+$notify = !empty($_POST["notify"]) ? ExploitPatch::number($_POST["notify"]) : 0;
 
 if(isset($_POST["password"])) $password = $_POST["password"] != 0 ? ExploitPatch::remove($_POST["password"]) : 1;
 else $password = $gameVersion > 21 ? 1 : 0;
@@ -114,6 +115,23 @@ if($levelString != "" AND $levelName != "") {
 		$gs->sendLogsLevelChangeWebhook($levelID, $id);
 		Automod::checkLevelsCount();
 		if($automaticCron) Cron::updateSongsUsage($id, false);
+
+		if (!$onlyRegisterNotificationsIn22091 || ($gameVersion >= 22 && $binaryVersion >= 51)) {
+			switch ($notify) {
+				case 3:
+					foreach (array_unique(array_merge($gs->getFriends($id), $gs->getFollowers($id))) AS $notified)
+						$gs->addNotification($notified, 10, $levelID, $id);
+					break;
+				case 2:
+					foreach ($gs->getFollowers($id) AS $follower)
+						$gs->addNotification($follower, 10, $levelID, $id);
+					break;
+				case 1:
+					foreach ($gs->getFriends($id) AS $friend)
+						$gs->addNotification($friend, 10, $levelID, $id);
+					break;
+			}
+		}
 	}
 } else {
 	exit('-1');

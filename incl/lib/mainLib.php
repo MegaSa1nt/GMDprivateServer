@@ -2348,10 +2348,10 @@ class mainLib {
 			$updateEvent->execute([":messageID" => $lastMessageID, ":eventID" => $readEvent["eventID"]]);
 		}
 		
-		if(!$toAccountID) {
-			$readMessages = $db->prepare("UPDATE messages SET isNew = 1, readTime = :timestamp WHERE messageID <= :messageID AND toAccountID = :threadID AND accID != :accountID AND readTime = 0 AND isThreadMessage = 1");
-			$readMessages->execute([":timestamp" => time(), ":messageID" => $lastMessageID, ":threadID" => $threadID, ":accountID" => $accountID]);
-		} else {
+		$readMessages = $db->prepare("UPDATE messages SET isNew = 1, readTime = :timestamp WHERE messageID <= :messageID AND toAccountID = :threadID AND accID != :accountID AND readTime = 0 AND isThreadMessage = 1");
+		$readMessages->execute([":timestamp" => time(), ":messageID" => $lastMessageID, ":threadID" => $threadID, ":accountID" => $accountID]);
+
+		if($toAccountID) {
 			$readMessages = $db->prepare("UPDATE messages SET isNew = 1, readTime = :timestamp WHERE messageID <= :messageID AND accID = :toAccountID AND toAccountID = :accountID AND readTime = 0 AND isThreadMessage = 0");
 			$readMessages->execute([":timestamp" => time(), ":messageID" => $lastMessageID, ":toAccountID" => $toAccountID, ":accountID" => $accountID]);
 		}
@@ -3351,10 +3351,10 @@ class mainLib {
         $query->execute([":accountID" => $accountID]);
         $mask = $query->fetchColumn();
         
-        if (($type == 13 && $mask & 16) || ($type == 15 && $mask & 64)) {
-            if ($type == 13) {
-                $query = $db->prepare("SELECT COUNT(*) FROM notifications WHERE accountID = :accountID AND type = :type AND value = :value");
-                $query->execute([":accountID" => $accountID, ":type" => $type, ":value" => $value1]);
+        if (($type == 10 && $mask & 3) || ($type == 11 && $mask & 4) || ($type == 13 && $mask & 16) || ($type == 15 && $mask & 64)) {
+            if (in_array($type, [11, 13])) {
+                $query = $db->prepare("SELECT COUNT(*) FROM notifications WHERE accountID = :accountID AND type = :type AND value = :value AND value2 = :value2");
+                $query->execute([":accountID" => $accountID, ":type" => $type, ":value" => $value1, ":value2" => $value2]);
                 if ($query->fetchColumn()) return false;
             }
 

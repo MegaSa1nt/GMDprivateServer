@@ -25,6 +25,8 @@ $query = $db->prepare("UPDATE IGNORE accounts SET notifsMask = :mask WHERE accou
 $query->execute([":mask" => $mask, ":accountID" => $accountID]);
 
 $types = [];
+if ($mask & 3) $types[] = "type = 10"; // Friend/followed uploads
+if ($mask & 4) $types[] = "type = 11"; // Downloads
 if ($mask & 16) $types[] = "type = 13"; // Followers
 if ($mask & 64) $types[] = "(type = 15 AND value3 BETWEEN 0 AND 4)"; // Friend rates
 
@@ -44,14 +46,50 @@ foreach ($rows AS $notif) {
     $associatedAccountID = $hasLevel = $levelID = 0;
 
     switch ($notif["type"]) {
-        case 13:
+        case 2: // Daily Level
+            $associatedAccountID = $notif["value2"];
+            $associatedUsername = $gs->getAccountName($associatedAccountID);
+            $title = "Daily Level!";
+            $description = "<cg>{$associatedUsername}</c>'s level <cy>{$gs->getLevelName($notif["value"])}</c> is the <cc>Daily Level</c>!";
+            $emote = "royal";
+            $hasLevel = 1;
+            $levelID = $notif["value"];
+            break;
+        case 3: // Weekly Demon
+            $associatedAccountID = $notif["value2"];
+            $associatedUsername = $gs->getAccountName($associatedAccountID);
+            $title = "Weekly Demon!";
+            $description = "<cg>{$associatedUsername}</c>'s level <cy>{$gs->getLevelName($notif["value"])}</c> is the <cr>Weekly Demon</c>!";
+            $emote = "extremedemon";
+            $hasLevel = 1;
+            $levelID = $notif["value"];
+            break;
+        case 10: // New Level
+            $associatedAccountID = $notif["value2"];
+            $associatedUsername = $gs->getAccountName($associatedAccountID);
+            $title = "New Level!";
+            $description = "<cg>{$associatedUsername}</c> uploaded <cy>{$gs->getLevelName($notif["value"])}</c>!";
+            $emote = "cube";
+            $hasLevel = 1;
+            $levelID = $notif["value"];
+            break;
+        case 11: // Downloads milestone
+            $downloads = number_format($notif["value"]);
+
+            $title = "{$downloads} Downloads!";
+            $description = "Your level <cg>{$gs->getLevelName($notif["value2"])}</c> reached <cy>{$downloads}</c> downloads!";
+            $emote = "download";
+            $hasLevel = 1;
+            $levelID = $notif["value2"];
+            break;
+        case 13: // Followers milestone
             $followers = number_format($notif["value"]);
 
             $title = $notif["value"] == 1 ? "First Follower!" : "{$followers} Followers!";
             $description = $notif["value"] == 1 ? "Someone is now <cy>following</c> you!" : "You now have <cy>{$followers}</c> followers!";
             $emote = "party";
             break;
-        case 15:
+        case 15: // Friend level rates
             switch ($notif["value3"]) {
                 case 0:
                     $rate = "Rated";
@@ -77,7 +115,7 @@ foreach ($rows AS $notif) {
             $title = "{$rate}!";
             $description = "<cg>{$associatedUsername}</c>'s level <cy>{$gs->getLevelName($notif["value"])}</c> is now <co>{$rate}</c>!";
             $emote = $notif["value3"] != 0 ? strtolower($rate) : "star";
-            $hasLevel = true;
+            $hasLevel = 1;
             $levelID = $notif["value"];
             break;
         default:
