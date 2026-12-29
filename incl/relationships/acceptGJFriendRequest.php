@@ -28,5 +28,6 @@ if(!$friendsQuery->fetchColumn()) {
 }
 $query = $db->prepare("DELETE from friendreqs WHERE ID = :requestID LIMIT 1");
 $query->execute([':requestID' => $requestID]);
+$gs->addNotification($accountID != $toAccountID ? $toAccountID : $reqAccountID, 14, $accountID);
 echo "1";
 ?>

@@ -28,6 +28,7 @@ $types = [];
 if ($mask & 3) $types[] = "type = 10"; // Friend/followed uploads
 if ($mask & 4) $types[] = "type = 11"; // Downloads
 if ($mask & 16) $types[] = "type = 13"; // Followers
+if ($mask & 32) $types[] = "type = 14"; // Friend accepts
 if ($mask & 64) $types[] = "(type = 15 AND value3 BETWEEN 0 AND 4)"; // Friend rates
 
 $where = "accountID = :accountID AND (" . (implode(" OR ", $types) ?: "1 = 0") . ")";
@@ -88,6 +89,11 @@ foreach ($rows AS $notif) {
             $title = $notif["value"] == 1 ? "First Follower!" : "{$followers} Followers!";
             $description = $notif["value"] == 1 ? "Someone is now <cy>following</c> you!" : "You now have <cy>{$followers}</c> followers!";
             $emote = "party";
+            break;
+        case 14: // Friend request accepted
+            $title = "New Friend!";
+            $description = "<cg>{$gs->getAccountName($notif["value"])}</c> accepted your friend request!";
+            $emote = "handshake";
             break;
         case 15: // Friend level rates
             switch ($notif["value3"]) {
