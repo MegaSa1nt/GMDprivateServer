@@ -65,10 +65,17 @@ foreach ($rows AS $notif) {
             $hasLevel = 1;
             $levelID = $notif["value"];
             break;
-        case 10: // New Level
+        case 6: // Hyped
+            $title = "Hyped!";
+            $description = "Your level <cg>{$gs->getLevelName($notif["value"])}</c> was <ct>Hyped</c>!";
+            $emote = "hyped";
+            $hasLevel = 1;
+            $levelID = $notif["value"];
+            break;
+        case 10: // New Level/List
             $associatedAccountID = $notif["value2"];
             $associatedUsername = $gs->getAccountName($associatedAccountID);
-            $title = "New Level!";
+            $title = $levelID > 0 ? "New Level!" : "New List!";
             $description = "<cg>{$associatedUsername}</c> uploaded <cy>{$gs->getLevelName($notif["value"])}</c>!";
             $emote = "cube";
             $hasLevel = 1;
