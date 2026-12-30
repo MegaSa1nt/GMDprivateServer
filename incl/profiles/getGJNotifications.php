@@ -30,6 +30,7 @@ if ($mask & 4) $types[] = "type = 11"; // Downloads
 if ($mask & 16) $types[] = "type = 13"; // Followers
 if ($mask & 32) $types[] = "type = 14"; // Friend accepts
 if ($mask & 64) $types[] = "(type = 15 AND value3 BETWEEN 0 AND 4)"; // Friend rates
+$types[] = "type = 6"; // Hyped
 
 $where = "accountID = :accountID AND (" . (implode(" OR ", $types) ?: "1 = 0") . ")";
 

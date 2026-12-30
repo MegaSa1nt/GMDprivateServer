@@ -281,6 +281,8 @@ foreach($result as &$level1) {
 		if($song) $songsstring .= $song . "~:~";
 	}
 	$userstring .= $gs->getUserString($level1)."|";
+	if ((!$onlyRegisterNotificationsIn22091 || ($gameVersion >= 22 && $binaryVersion >= 51)) && $type == 31)
+		$gs->addNotification($level1["extID"], 6, $level1["levelID"]);
 }
 $lvlstring = substr($lvlstring, 0, -1);
 $userstring = substr($userstring, 0, -1);
