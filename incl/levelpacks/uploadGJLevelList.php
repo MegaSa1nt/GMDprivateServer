@@ -4,6 +4,7 @@ require "../lib/connection.php";
 require_once "../lib/GJPCheck.php";
 require_once "../lib/exploitPatch.php";
 require_once "../lib/mainLib.php";
+require_once "../../config/misc.php";
 $gs = new mainLib();
 $accountID = GJPCheck::getAccountIDOrDie();
 $listID = ExploitPatch::number($_POST["listID"]);
@@ -16,6 +17,7 @@ $listVersion = ExploitPatch::number($_POST["listVersion"]) == 0 ? 1 : ExploitPat
 $original = ExploitPatch::number($_POST["original"]);
 $unlisted = ExploitPatch::number($_POST["unlisted"]);
 $secret = ExploitPatch::remove($_POST["secret"]);
+$notify = ExploitPatch::number($_POST["notify"]);
 
 if($secret != "Wmfd2893gb7") exit("-100");
 if(count(explode(',', $listLevels)) == 0) exit("-6");
@@ -38,5 +40,21 @@ $list->execute([':listName' => $listName, ':listDesc' => $listDesc, ':listVersio
 $listID = $db->lastInsertId();
 $gs->logAction($accountID, 17, $listName, $listLevels, $listID, $difficulty, $unlisted);
 $gs->sendLogsListChangeWebhook($listID, $accountID);
+if (!$onlyRegisterNotificationsIn22091 || ($_POST["gameVersion"] >= 22 && $_POST["binaryVersion"] >= 51)) {
+	switch ($notify) {
+		case 3:
+			foreach (array_unique(array_merge($gs->getFriends($accountID), $gs->getFollowers($accountID))) AS $notified)
+				$gs->addNotification($notified, 10, -$listID, $accountID);
+			break;
+		case 2:
+			foreach ($gs->getFollowers($accountID) AS $follower)
+				$gs->addNotification($follower, 10, -$listID, $accountID);
+			break;
+		case 1:
+			foreach ($gs->getFriends($accountID) AS $friend)
+				$gs->addNotification($friend, 10, -$listID, $accountID);
+			break;
+	}
+}
 echo $listID;
 ?>

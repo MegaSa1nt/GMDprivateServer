@@ -43,7 +43,7 @@ $rows = $query->fetchAll();
 
 $notifications = [];
 foreach ($rows AS $notif) {
-    $title = $description = $emote = $associatedUsername = "";
+    $title = $description = $emote = $associatedUsername = $achievement = "";
     $associatedAccountID = $hasLevel = $levelID = 0;
 
     switch ($notif["type"]) {
@@ -73,13 +73,15 @@ foreach ($rows AS $notif) {
             $levelID = $notif["value"];
             break;
         case 10: // New Level/List
+            $name = $notif["value"] > 0 ? $gs->getLevelName($notif["value"]) : $gs->getListName(-$notif["value"]);
+
             $associatedAccountID = $notif["value2"];
             $associatedUsername = $gs->getAccountName($associatedAccountID);
-            $title = $levelID > 0 ? "New Level!" : "New List!";
-            $description = "<cg>{$associatedUsername}</c> uploaded <cy>{$gs->getLevelName($notif["value"])}</c>!";
+            $title = $notif["value"] > 0 ? "New Level!" : "New List!";
+            $description = "<cg>{$associatedUsername}</c> uploaded <cy>{$name}</c>!";
             $emote = "cube";
-            $hasLevel = 1;
-            $levelID = $notif["value"];
+            $hasLevel = $notif["value"] > 0 ? 1 : 2;
+            $levelID = -$notif["value"];
             break;
         case 11: // Downloads milestone
             $downloads = number_format($notif["value"]);
@@ -96,6 +98,7 @@ foreach ($rows AS $notif) {
             $title = $notif["value"] == 1 ? "First Follower!" : "{$followers} Followers!";
             $description = $notif["value"] == 1 ? "Someone is now <cy>following</c> you!" : "You now have <cy>{$followers}</c> followers!";
             $emote = "party";
+            $achievement = $notif["value"] == 1 ? "geometry.ach.follower01" : "";
             break;
         case 14: // Friend request accepted
             $title = "New Friend!";
@@ -138,7 +141,7 @@ foreach ($rows AS $notif) {
     $title = ExploitPatch::url_base64_encode($title);
     $description = ExploitPatch::url_base64_encode($description);
 
-    $notifications[] = "1:{$notif["notifID"]}:2:{$notif["type"]}:3:{$emote}:4:{$title}:5:{$description}:6:{$gs->makeTime($notif["timestamp"])}:7:{$notif["isNew"]}:8:{$hasLevel}:9:{$levelID}:15:{$associatedAccountID}:16:{$associatedUsername}";
+    $notifications[] = "1:{$notif["notifID"]}:2:{$notif["type"]}:3:{$emote}:4:{$title}:5:{$description}:6:{$gs->makeTime($notif["timestamp"])}:7:{$notif["isNew"]}:8:{$hasLevel}:9:{$levelID}:10:{$achievement}:15:{$associatedAccountID}:16:{$associatedUsername}";
 }
 
 if ($rows) {
