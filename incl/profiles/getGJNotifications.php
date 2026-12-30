@@ -25,7 +25,7 @@ $query = $db->prepare("UPDATE IGNORE accounts SET notifsMask = :mask WHERE accou
 $query->execute([":mask" => $mask, ":accountID" => $accountID]);
 
 $types = [];
-if ($mask & 3) $types[] = "type = 10"; // Friend/followed uploads
+if ($mask & 3) { $types[] = "type = 2"; $types[] = "type = 3"; $types[] = "type = 10"; } // Daily, Weekly Demon, Friend/followed uploads
 if ($mask & 4) $types[] = "type = 11"; // Downloads
 if ($mask & 16) $types[] = "type = 13"; // Followers
 if ($mask & 32) $types[] = "type = 14"; // Friend accepts
@@ -81,7 +81,7 @@ foreach ($rows AS $notif) {
             $description = "<cg>{$associatedUsername}</c> uploaded <cy>{$name}</c>!";
             $emote = "cube";
             $hasLevel = $notif["value"] > 0 ? 1 : 2;
-            $levelID = -$notif["value"];
+            $levelID = $notif["value"] > 0 ? $notif["value"] : -$notif["value"];
             break;
         case 11: // Downloads milestone
             $downloads = number_format($notif["value"]);

@@ -3351,8 +3351,8 @@ class mainLib {
         $query->execute([":accountID" => $accountID]);
         $mask = $query->fetchColumn();
         
-        if (($type == 10 && $mask & 3) || ($type == 11 && $mask & 4) || ($type == 13 && $mask & 16) || ($type == 14 && $mask & 32) || ($type == 15 && $mask & 64)) {
-            if (in_array($type, [11, 13])) {
+        if ((in_array($type, [2, 3, 10]) && $mask & 3) || ($type == 11 && $mask & 4) || ($type == 13 && $mask & 16) || ($type == 14 && $mask & 32) || ($type == 15 && $mask & 64)) {
+            if (in_array($type, [2, 3, 11, 13])) {
                 $query = $db->prepare("SELECT COUNT(*) FROM notifications WHERE accountID = :accountID AND type = :type AND value = :value AND value2 = :value2");
                 $query->execute([":accountID" => $accountID, ":type" => $type, ":value" => $value1, ":value2" => $value2]);
                 if ($query->fetchColumn()) return false;
