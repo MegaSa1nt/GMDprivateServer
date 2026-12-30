@@ -39,7 +39,7 @@ if(!$daily['webhookSent']) {
 	$sent->execute([':feaID' => $daily['feaID']]);
 	if($automaticCron) Cron::updateCreatorPoints($accountID, false);
 }
-if ((!$onlyRegisterNotificationsIn22091 || ($gameVersion >= 22 && $binaryVersion >= 51)) && !$isEvent) {
+if ((!$onlyRegisterNotificationsIn22091 || ($_POST["gameVersion"] >= 22 && $_POST["binaryVersion"] >= 51)) && !$isEvent) {
 	$levelAuthor = $gs->getLevelAuthor($daily["levelID"]);
 
 	foreach (array_unique(array_merge($gs->getFriends($levelAuthor), $gs->getFollowers($levelAuthor))) AS $notified)
